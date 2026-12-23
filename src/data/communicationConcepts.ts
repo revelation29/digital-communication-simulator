@@ -65,12 +65,12 @@ export const MODULATION_SPECS: Record<ModulationScheme, ModulationSpec> = {
       'Carries only 1 bit per transmitted symbol interval',
     ],
     constellationPoints: [
-      {i: -1, q: 0, bits: '0', phase: '180°'},
-      {i: 1, q: 0, bits: '1', phase: '0°'},
+      {i: 1, q: 0, bits: '0', phase: '0°'},
+      {i: -1, q: 0, bits: '1', phase: '180°'},
     ],
     bitMapping: [
-      {bits: '0', inPhase: '-1.000', quadrature: '0.000', phaseDeg: '180°'},
-      {bits: '1', inPhase: '+1.000', quadrature: '0.000', phaseDeg: '0°'},
+      {bits: '0', inPhase: '+1.000', quadrature: '0.000', phaseDeg: '0°'},
+      {bits: '1', inPhase: '-1.000', quadrature: '0.000', phaseDeg: '180°'},
     ],
   },
   QPSK: {
@@ -99,10 +99,10 @@ export const MODULATION_SPECS: Record<ModulationScheme, ModulationSpec> = {
       {i: 0.7071, q: -0.7071, bits: '10', phase: '315°'},
     ],
     bitMapping: [
-      {bits: '00', inPhase: '+0.707', quadrature: '+0.707', phaseDeg: '45°'},
-      {bits: '01', inPhase: '-0.707', quadrature: '+0.707', phaseDeg: '135°'},
-      {bits: '11', inPhase: '-0.707', quadrature: '-0.707', phaseDeg: '225°'},
-      {bits: '10', inPhase: '+0.707', quadrature: '-0.707', phaseDeg: '315°'},
+      {bits: '00', inPhase: '+1/√2 (+0.707)', quadrature: '+1/√2 (+0.707)', phaseDeg: '45°'},
+      {bits: '01', inPhase: '-1/√2 (-0.707)', quadrature: '+1/√2 (+0.707)', phaseDeg: '135°'},
+      {bits: '11', inPhase: '-1/√2 (-0.707)', quadrature: '-1/√2 (-0.707)', phaseDeg: '225°'},
+      {bits: '10', inPhase: '+1/√2 (+0.707)', quadrature: '-1/√2 (-0.707)', phaseDeg: '315°'},
     ],
   },
 };

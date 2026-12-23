@@ -1,19 +1,44 @@
 import {ArrowRight, Check} from 'lucide-react';
 import {MODULATION_SPECS} from '../../data/communicationConcepts';
-import type {ModulationScheme, SectionId} from '../../types/simulator';
+import type {
+  ModulationScheme,
+  ModulationSummary,
+  SectionId,
+} from '../../types/simulator';
 import {ConstellationDiagram} from '../common/ConstellationDiagram';
+import {ModulationWorkbench} from '../modulation/ModulationWorkbench';
 
 interface ModulationSectionProps {
   modulation: ModulationScheme;
   rollOff: number;
+  bitLength: number;
+  bits: number[];
+  modulationResult: ModulationSummary | null;
+  pendingModulation: boolean;
+  adjustmentNote: string | null;
   onSelectModulation: (scheme: ModulationScheme) => void;
+  onChangeBitLength: (length: number) => void;
+  onToggleBit: (index: number) => void;
+  onGenerateBits: () => void;
+  onModulate: () => void;
+  onReset: () => void;
   onNavigate: (section: SectionId) => void;
 }
 
 export function ModulationSection({
   modulation,
   rollOff,
+  bitLength,
+  bits,
+  modulationResult,
+  pendingModulation,
+  adjustmentNote,
   onSelectModulation,
+  onChangeBitLength,
+  onToggleBit,
+  onGenerateBits,
+  onModulate,
+  onReset,
   onNavigate,
 }: ModulationSectionProps) {
   const schemes: ModulationScheme[] = ['BPSK', 'QPSK'];
@@ -28,9 +53,8 @@ export function ModulationSection({
             Modulation Scheme Selection
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-muted">
-            Select either BPSK or QPSK to define how binary digits are mapped to
-            complex baseband symbols. Your choice updates the bandwidth readouts
-            and carries forward across the simulator.
+            Select either BPSK or QPSK to update the active mapping rules,
+            constellation geometry, and real-time symbol modulator below.
           </p>
         </div>
 
@@ -96,7 +120,7 @@ export function ModulationSection({
 
               {/* Constellation centered cleanly */}
               <div className="my-5 flex w-full items-center justify-center rounded-lg bg-canvas py-4">
-                <ConstellationDiagram scheme={scheme} active={isSelected} />
+                <ConstellationDiagram scheme={scheme} active={isSelected} compact />
               </div>
 
               {/* Key engineering figures */}
@@ -133,6 +157,21 @@ export function ModulationSection({
         })}
       </section>
 
+      {/* Actual Interactive BPSK / QPSK Modulator Workbench */}
+      <ModulationWorkbench
+        modulation={modulation}
+        bitLength={bitLength}
+        bits={bits}
+        result={modulationResult}
+        pendingModulation={pendingModulation}
+        adjustmentNote={adjustmentNote}
+        onChangeBitLength={onChangeBitLength}
+        onToggleBit={onToggleBit}
+        onGenerateBits={onGenerateBits}
+        onModulate={onModulate}
+        onReset={onReset}
+      />
+
       {/* Symbol Mapping Table & Trade-offs for Selected Scheme */}
       <section className="grid gap-6 lg:grid-cols-12">
         <div className="rounded-xl border border-line bg-surface p-6 lg:col-span-7">
@@ -141,7 +180,9 @@ export function ModulationSection({
               {activeSpec.shortName} Symbol Mapping Table
             </h2>
             <span className="text-xs text-ink-subtle">
-              Unit energy normalization
+              {modulation === 'QPSK'
+                ? 'Gray-coded · Normalized energy'
+                : 'Antipodal · Unit energy'}
             </span>
           </div>
 

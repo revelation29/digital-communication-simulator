@@ -144,7 +144,7 @@ export function OverviewSection({
               <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
                 Represents binary <span className="font-mono text-ink">0</span>{' '}
                 and <span className="font-mono text-ink">1</span> using two
-                opposite carrier phases (180° and 0°). Because the two symbol
+                opposite carrier phases (0° for +1 and 180° for −1). Because the two symbol
                 states are maximally separated, BPSK offers strong noise
                 resilience at the expense of higher bandwidth consumption.
               </p>

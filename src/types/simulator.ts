@@ -61,3 +61,24 @@ export interface PlannedModuleSpec {
     explanation: string;
   };
 }
+
+export interface ModulatedSymbol {
+  index: number;
+  bits: string;
+  i: number;
+  q: number;
+  phaseDeg: number;
+  complexLabel: string;
+  exactLabel: string;
+}
+
+export interface ModulationSummary {
+  scheme: ModulationScheme;
+  bitsPerSymbol: number;
+  bitCount: number;
+  symbolCount: number;
+  symbols: ModulatedSymbol[];
+  bitPairs: string[];
+  symbolCounts: Record<string, number>;
+}
+
