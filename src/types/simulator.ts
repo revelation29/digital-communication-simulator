@@ -1,0 +1,63 @@
+export type SectionId =
+  | 'overview'
+  | 'modulation'
+  | 'pulse-shaping'
+  | 'channel'
+  | 'receiver'
+  | 'performance';
+
+export type ModulationScheme = 'BPSK' | 'QPSK';
+
+export interface NavigationItem {
+  id: SectionId;
+  label: string;
+  stageNote: string;
+  available: boolean;
+}
+
+export interface ModulationSpec {
+  id: ModulationScheme;
+  shortName: string;
+  fullName: string;
+  bitsPerSymbol: number;
+  symbolRateFactor: string;
+  phaseStates: string;
+  spectralEfficiencyNote: string;
+  summary: string;
+  advantages: string[];
+  tradeoffs: string[];
+  constellationPoints: {
+    i: number;
+    q: number;
+    bits: string;
+    phase: string;
+  }[];
+  bitMapping: {
+    bits: string;
+    inPhase: string;
+    quadrature: string;
+    phaseDeg: string;
+  }[];
+}
+
+export interface PlannedModuleSpec {
+  id: Exclude<SectionId, 'overview' | 'modulation' | 'pulse-shaping'>;
+  title: string;
+  stageLabel: string;
+  subtitle: string;
+  description: string;
+  plannedInputs: {
+    name: string;
+    unit: string;
+    detail: string;
+  }[];
+  plannedOutputs: {
+    name: string;
+    detail: string;
+  }[];
+  keyFormula: {
+    label: string;
+    expression: string;
+    explanation: string;
+  };
+}

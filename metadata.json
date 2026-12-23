@@ -1,0 +1,6 @@
+{
+  "name": "Digital Communication Simulator – Group 6",
+  "description": "University engineering dashboard investigating how pulse-shaping roll-off factor affects bandwidth in BPSK and QPSK digital communication systems.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
