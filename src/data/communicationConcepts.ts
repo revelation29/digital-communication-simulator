@@ -33,8 +33,8 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   {
     id: 'receiver',
     label: 'Receiver',
-    stageNote: 'Planned',
-    available: false,
+    stageNote: 'Interactive',
+    available: true,
   },
   {
     id: 'performance',
@@ -123,55 +123,7 @@ export const BIT_RATE_PRESETS = [
   {value: 1000000, label: '1 Mbps'},
 ];
 
-export const PLANNED_MODULES: Record<
-  'receiver' | 'performance',
-  PlannedModuleSpec
-> = {
-  receiver: {
-    id: 'receiver',
-    title: 'Receiver',
-    stageLabel: 'Planned for Stage 3',
-    subtitle: 'Matched filtering, symbol timing recovery & hard decision demapping',
-    description:
-      'This stage will complete the end-to-end transceiver chain by applying a matched Root Raised-Cosine filter, down-sampling at optimal symbol instants, displaying the eye diagram, and decoding received symbols back to binary bits.',
-    plannedInputs: [
-      {
-        name: 'Matched Filter Span',
-        unit: 'symbols',
-        detail: 'Truncated impulse response length matching the transmit RRC filter.',
-      },
-      {
-        name: 'Sampling Phase Offset',
-        unit: '% of Ts',
-        detail: 'Optional timing jitter control to observe inter-symbol interference.',
-      },
-      {
-        name: 'Decision Threshold',
-        unit: 'I / Q axes',
-        detail: 'Zero-crossing boundaries separating antipodal or quadrant symbols.',
-      },
-    ],
-    plannedOutputs: [
-      {
-        name: 'Eye Diagram',
-        detail: 'Overlaid symbol traces highlighting vertical opening vs roll-off α.',
-      },
-      {
-        name: 'Recovered Constellation',
-        detail: 'Sampled symbol cloud relative to ideal reference coordinates.',
-      },
-      {
-        name: 'Demapped Bitstream Comparison',
-        detail: 'Visual mismatch table comparing transmitted and detected bits.',
-      },
-    ],
-    keyFormula: {
-      label: 'Cascaded Matched Filter Response',
-      expression: 'H_RC(f) = H_RRC(f) · H_RRC*(f) = |H_RRC(f)|²',
-      explanation:
-        'Combining transmitter and receiver Root Raised-Cosine filters satisfies the Nyquist ISI criterion at sampling instants t = nTs.',
-    },
-  },
+export const PLANNED_MODULES: Record<'performance', PlannedModuleSpec> = {
   performance: {
     id: 'performance',
     title: 'Performance Analysis',

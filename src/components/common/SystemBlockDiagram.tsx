@@ -41,8 +41,8 @@ export function SystemBlockDiagram({
     {
       id: 'receiver',
       title: 'Receiver',
-      detail: 'Planned · Later stage',
-      interactive: false,
+      detail: `${modulation} demodulation`,
+      interactive: true,
     },
     {
       id: 'performance',

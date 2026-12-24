@@ -6,10 +6,12 @@ import {ModulationSection} from './components/sections/ModulationSection';
 import {OverviewSection} from './components/sections/OverviewSection';
 import {PlannedModuleSection} from './components/sections/PlannedModuleSection';
 import {PulseShapingSection} from './components/sections/PulseShapingSection';
+import {ReceiverSection} from './components/sections/ReceiverSection';
 import {PLANNED_MODULES} from './data/communicationConcepts';
 import type {
   ModulationScheme,
   ModulationSummary,
+  ReceiverSummary,
   SectionId,
   UnitNoisePair,
 } from './types/simulator';
@@ -19,6 +21,7 @@ import {
   generateRandomBits,
   modulateBits,
 } from './utils/modulation';
+import {demodulateReceivedSamples} from './utils/receiver';
 
 const DEFAULT_BIT_LENGTH = 16;
 const DEFAULT_SNR_DB = 8;
@@ -57,6 +60,15 @@ export default function App() {
     );
   }, [modulationResult, modulation, snrDb, unitNoisePairs]);
 
+  // Step 7: Receiver & Demodulation state
+  const [receiverResult, setReceiverResult] = useState<ReceiverSummary | null>(
+    () =>
+      awgnResult
+        ? demodulateReceivedSamples(awgnResult.samples, 'BPSK', DEFAULT_SNR_DB)
+        : null,
+  );
+  const [receiverStale, setReceiverStale] = useState<boolean>(false);
+
   const handleNavigate = (section: SectionId) => {
     setActiveSection(section);
     window.scrollTo({top: 0, behavior: 'smooth'});
@@ -64,20 +76,24 @@ export default function App() {
 
   const handleSelectModulation = (scheme: ModulationScheme) => {
     setModulation(scheme);
+    setReceiverStale(true);
     if (bits.length === 0) {
       setModulationResult(null);
       setPendingModulation(false);
       setAdjustmentNote(null);
       setUnitNoisePairs([]);
+      setReceiverResult(null);
+      setReceiverStale(false);
       return;
     }
 
     if (scheme === 'QPSK') {
       const {bits: evenBits, padded} = ensureEvenBitsForQPSK(bits);
       const nextResult = modulateBits(evenBits, scheme);
+      const nextNoise = generateUnitNoisePairs(nextResult.symbolCount);
       setBits(evenBits);
       setModulationResult(nextResult);
-      setUnitNoisePairs(generateUnitNoisePairs(nextResult.symbolCount));
+      setUnitNoisePairs(nextNoise);
       setPendingModulation(false);
       setAdjustmentNote(
         padded
@@ -86,8 +102,9 @@ export default function App() {
       );
     } else {
       const nextResult = modulateBits(bits, scheme);
+      const nextNoise = generateUnitNoisePairs(nextResult.symbolCount);
       setModulationResult(nextResult);
-      setUnitNoisePairs(generateUnitNoisePairs(nextResult.symbolCount));
+      setUnitNoisePairs(nextNoise);
       setPendingModulation(false);
       setAdjustmentNote(null);
     }
@@ -103,6 +120,7 @@ export default function App() {
     setModulationResult(nextResult);
     setUnitNoisePairs(generateUnitNoisePairs(nextResult.symbolCount));
     setPendingModulation(false);
+    setReceiverStale(true);
     setAdjustmentNote(
       `Generated ${freshBits.length} random bits for ${modulation}.`,
     );
@@ -115,6 +133,7 @@ export default function App() {
     setModulationResult(nextResult);
     setUnitNoisePairs(generateUnitNoisePairs(nextResult.symbolCount));
     setPendingModulation(false);
+    setReceiverStale(true);
     setAdjustmentNote(
       `Generated ${freshBits.length} new random bits and updated ${modulation} symbols.`,
     );
@@ -123,6 +142,7 @@ export default function App() {
   const handleToggleBit = (index: number) => {
     setBits((prev) => prev.map((b, i) => (i === index ? (b === 0 ? 1 : 0) : b)));
     setPendingModulation(true);
+    setReceiverStale(true);
     setAdjustmentNote(null);
   };
 
@@ -139,6 +159,7 @@ export default function App() {
       setUnitNoisePairs(generateUnitNoisePairs(result.symbolCount));
     }
     setPendingModulation(false);
+    setReceiverStale(true);
     setAdjustmentNote(
       effectiveBits.padded
         ? `Added 1 random bit for even length and modulated ${result.symbolCount} QPSK symbols.`
@@ -150,13 +171,37 @@ export default function App() {
     setBits([]);
     setModulationResult(null);
     setUnitNoisePairs([]);
+    setReceiverResult(null);
+    setReceiverStale(false);
     setPendingModulation(false);
     setAdjustmentNote(null);
+  };
+
+  const handleChangeSnrDb = (nextSnr: number) => {
+    setSnrDb(nextSnr);
+    if (receiverResult) {
+      setReceiverStale(true);
+    }
   };
 
   const handleRegenerateNoise = () => {
     const count = modulationResult?.symbolCount ?? 0;
     setUnitNoisePairs(generateUnitNoisePairs(count));
+    if (receiverResult) {
+      setReceiverStale(true);
+    }
+  };
+
+  const handleDemodulateReceiver = () => {
+    if (!awgnResult || awgnResult.samples.length === 0) {
+      setReceiverResult(null);
+      setReceiverStale(false);
+      return;
+    }
+    setReceiverResult(
+      demodulateReceivedSamples(awgnResult.samples, modulation, snrDb),
+    );
+    setReceiverStale(false);
   };
 
   const renderSection = () => {
@@ -208,17 +253,31 @@ export default function App() {
             bitLength={bitLength}
             awgnResult={awgnResult}
             onSelectModulation={handleSelectModulation}
-            onChangeSnrDb={setSnrDb}
+            onChangeSnrDb={handleChangeSnrDb}
             onRegenerateNoise={handleRegenerateNoise}
             onChangeBitLength={handleChangeBitLength}
             onGenerateBits={handleGenerateBits}
           />
         );
       case 'receiver':
+        return (
+          <ReceiverSection
+            modulation={modulation}
+            snrDb={snrDb}
+            awgnResult={awgnResult}
+            receiverResult={receiverResult}
+            receiverStale={receiverStale}
+            onSelectModulation={handleSelectModulation}
+            onChangeSnrDb={handleChangeSnrDb}
+            onRegenerateNoise={handleRegenerateNoise}
+            onGenerateBits={handleGenerateBits}
+            onDemodulate={handleDemodulateReceiver}
+          />
+        );
       case 'performance':
         return (
           <PlannedModuleSection
-            spec={PLANNED_MODULES[activeSection]}
+            spec={PLANNED_MODULES.performance}
             modulation={modulation}
             rollOff={rollOff}
             onNavigate={handleNavigate}
@@ -256,7 +315,7 @@ export default function App() {
         <footer className="border-t border-line bg-surface/60 px-4 py-4 text-xs text-ink-subtle sm:px-8">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
             <span>Digital Communication Simulator – Group 6</span>
-            <span>Stage 6 · AWGN channel simulation</span>
+            <span>Stage 7 · Receiver &amp; demodulation</span>
           </div>
         </footer>
       </div>

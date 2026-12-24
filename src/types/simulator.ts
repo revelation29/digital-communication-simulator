@@ -41,10 +41,7 @@ export interface ModulationSpec {
 }
 
 export interface PlannedModuleSpec {
-  id: Exclude<
-    SectionId,
-    'overview' | 'modulation' | 'pulse-shaping' | 'channel'
-  >;
+  id: 'performance';
   title: string;
   stageLabel: string;
   subtitle: string;
@@ -111,3 +108,32 @@ export interface AwgnChannelSummary {
   measuredMeanNoisePower: number;
   samples: AwgnSymbolSample[];
 }
+
+export interface DemodulatedSymbol {
+  index: number;
+  rxI: number;
+  rxQ: number;
+  transmittedBits: string;
+  recoveredBits: string;
+  decisionRegion: string;
+  hasDifference: boolean;
+}
+
+export interface ReceiverBitComparison {
+  bitIndex: number;
+  transmitted: number;
+  recovered: number;
+  differs: boolean;
+}
+
+export interface ReceiverSummary {
+  scheme: ModulationScheme;
+  snrDb: number;
+  transmittedBits: number[];
+  recoveredBits: number[];
+  transmittedBitCount: number;
+  recoveredBitCount: number;
+  bitComparisons: ReceiverBitComparison[];
+  symbols: DemodulatedSymbol[];
+}
+
