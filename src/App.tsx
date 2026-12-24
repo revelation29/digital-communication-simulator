@@ -1,6 +1,7 @@
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import {Sidebar} from './components/layout/Sidebar';
 import {TopHeader} from './components/layout/TopHeader';
+import {ChannelSection} from './components/sections/ChannelSection';
 import {ModulationSection} from './components/sections/ModulationSection';
 import {OverviewSection} from './components/sections/OverviewSection';
 import {PlannedModuleSection} from './components/sections/PlannedModuleSection';
@@ -10,7 +11,9 @@ import type {
   ModulationScheme,
   ModulationSummary,
   SectionId,
+  UnitNoisePair,
 } from './types/simulator';
+import {applyAwgnChannel, generateUnitNoisePairs} from './utils/awgn';
 import {
   ensureEvenBitsForQPSK,
   generateRandomBits,
@@ -18,6 +21,7 @@ import {
 } from './utils/modulation';
 
 const DEFAULT_BIT_LENGTH = 16;
+const DEFAULT_SNR_DB = 8;
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<SectionId>('overview');
@@ -35,6 +39,24 @@ export default function App() {
   const [pendingModulation, setPendingModulation] = useState<boolean>(false);
   const [adjustmentNote, setAdjustmentNote] = useState<string | null>(null);
 
+  // Step 6: AWGN Channel state
+  const [snrDb, setSnrDb] = useState<number>(DEFAULT_SNR_DB);
+  const [unitNoisePairs, setUnitNoisePairs] = useState<UnitNoisePair[]>(() =>
+    generateUnitNoisePairs(DEFAULT_BIT_LENGTH),
+  );
+
+  const awgnResult = useMemo(() => {
+    if (!modulationResult || modulationResult.symbols.length === 0) {
+      return null;
+    }
+    return applyAwgnChannel(
+      modulationResult.symbols,
+      modulation,
+      snrDb,
+      unitNoisePairs,
+    );
+  }, [modulationResult, modulation, snrDb, unitNoisePairs]);
+
   const handleNavigate = (section: SectionId) => {
     setActiveSection(section);
     window.scrollTo({top: 0, behavior: 'smooth'});
@@ -46,13 +68,16 @@ export default function App() {
       setModulationResult(null);
       setPendingModulation(false);
       setAdjustmentNote(null);
+      setUnitNoisePairs([]);
       return;
     }
 
     if (scheme === 'QPSK') {
       const {bits: evenBits, padded} = ensureEvenBitsForQPSK(bits);
+      const nextResult = modulateBits(evenBits, scheme);
       setBits(evenBits);
-      setModulationResult(modulateBits(evenBits, scheme));
+      setModulationResult(nextResult);
+      setUnitNoisePairs(generateUnitNoisePairs(nextResult.symbolCount));
       setPendingModulation(false);
       setAdjustmentNote(
         padded
@@ -60,7 +85,9 @@ export default function App() {
           : null,
       );
     } else {
-      setModulationResult(modulateBits(bits, scheme));
+      const nextResult = modulateBits(bits, scheme);
+      setModulationResult(nextResult);
+      setUnitNoisePairs(generateUnitNoisePairs(nextResult.symbolCount));
       setPendingModulation(false);
       setAdjustmentNote(null);
     }
@@ -70,9 +97,11 @@ export default function App() {
     const safeLength =
       modulation === 'QPSK' && length % 2 !== 0 ? length + 1 : length;
     const freshBits = generateRandomBits(safeLength, modulation);
+    const nextResult = modulateBits(freshBits, modulation);
     setBitLength(safeLength);
     setBits(freshBits);
-    setModulationResult(modulateBits(freshBits, modulation));
+    setModulationResult(nextResult);
+    setUnitNoisePairs(generateUnitNoisePairs(nextResult.symbolCount));
     setPendingModulation(false);
     setAdjustmentNote(
       `Generated ${freshBits.length} random bits for ${modulation}.`,
@@ -81,8 +110,10 @@ export default function App() {
 
   const handleGenerateBits = () => {
     const freshBits = generateRandomBits(bitLength, modulation);
+    const nextResult = modulateBits(freshBits, modulation);
     setBits(freshBits);
-    setModulationResult(modulateBits(freshBits, modulation));
+    setModulationResult(nextResult);
+    setUnitNoisePairs(generateUnitNoisePairs(nextResult.symbolCount));
     setPendingModulation(false);
     setAdjustmentNote(
       `Generated ${freshBits.length} new random bits and updated ${modulation} symbols.`,
@@ -104,6 +135,9 @@ export default function App() {
     setBits(effectiveBits.bits);
     const result = modulateBits(effectiveBits.bits, modulation);
     setModulationResult(result);
+    if (unitNoisePairs.length !== result.symbolCount) {
+      setUnitNoisePairs(generateUnitNoisePairs(result.symbolCount));
+    }
     setPendingModulation(false);
     setAdjustmentNote(
       effectiveBits.padded
@@ -115,8 +149,14 @@ export default function App() {
   const handleResetModulation = () => {
     setBits([]);
     setModulationResult(null);
+    setUnitNoisePairs([]);
     setPendingModulation(false);
     setAdjustmentNote(null);
+  };
+
+  const handleRegenerateNoise = () => {
+    const count = modulationResult?.symbolCount ?? 0;
+    setUnitNoisePairs(generateUnitNoisePairs(count));
   };
 
   const renderSection = () => {
@@ -126,6 +166,7 @@ export default function App() {
           <OverviewSection
             modulation={modulation}
             rollOff={rollOff}
+            snrDb={snrDb}
             onNavigate={handleNavigate}
           />
         );
@@ -160,6 +201,19 @@ export default function App() {
           />
         );
       case 'channel':
+        return (
+          <ChannelSection
+            modulation={modulation}
+            snrDb={snrDb}
+            bitLength={bitLength}
+            awgnResult={awgnResult}
+            onSelectModulation={handleSelectModulation}
+            onChangeSnrDb={setSnrDb}
+            onRegenerateNoise={handleRegenerateNoise}
+            onChangeBitLength={handleChangeBitLength}
+            onGenerateBits={handleGenerateBits}
+          />
+        );
       case 'receiver':
       case 'performance':
         return (
@@ -202,7 +256,7 @@ export default function App() {
         <footer className="border-t border-line bg-surface/60 px-4 py-4 text-xs text-ink-subtle sm:px-8">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
             <span>Digital Communication Simulator – Group 6</span>
-            <span>Stage 4 · Pulse shaping &amp; data visualization</span>
+            <span>Stage 6 · AWGN channel simulation</span>
           </div>
         </footer>
       </div>

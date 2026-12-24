@@ -6,12 +6,14 @@ import {SystemBlockDiagram} from '../common/SystemBlockDiagram';
 interface OverviewSectionProps {
   modulation: ModulationScheme;
   rollOff: number;
+  snrDb: number;
   onNavigate: (section: SectionId) => void;
 }
 
 export function OverviewSection({
   modulation,
   rollOff,
+  snrDb,
   onNavigate,
 }: OverviewSectionProps) {
   const activeSpec = MODULATION_SPECS[modulation];
@@ -231,6 +233,7 @@ export function OverviewSection({
         <SystemBlockDiagram
           modulation={modulation}
           rollOff={rollOff}
+          snrDb={snrDb}
           onNavigate={onNavigate}
         />
       </section>

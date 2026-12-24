@@ -27,8 +27,8 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   {
     id: 'channel',
     label: 'Channel Simulation',
-    stageNote: 'Planned',
-    available: false,
+    stageNote: 'Interactive',
+    available: true,
   },
   {
     id: 'receiver',
@@ -124,50 +124,9 @@ export const BIT_RATE_PRESETS = [
 ];
 
 export const PLANNED_MODULES: Record<
-  'channel' | 'receiver' | 'performance',
+  'receiver' | 'performance',
   PlannedModuleSpec
 > = {
-  channel: {
-    id: 'channel',
-    title: 'Channel Simulation',
-    stageLabel: 'Planned for Stage 2',
-    subtitle: 'Additive White Gaussian Noise (AWGN) & signal impairment model',
-    description:
-      'In the next development stage, this module will accept the pulse-shaped baseband waveform from the transmitter, inject calibrated Gaussian noise controlled by Eb/N0, and display noisy waveforms alongside constellation scatter.',
-    plannedInputs: [
-      {
-        name: 'Eb/N0 Ratio',
-        unit: 'dB',
-        detail: 'Controls energy-per-bit to noise power spectral density.',
-      },
-      {
-        name: 'Sample Rate',
-        unit: 'samples / symbol',
-        detail: 'Oversampling factor used to construct continuous-time pulses.',
-      },
-      {
-        name: 'Random Seed',
-        unit: 'integer',
-        detail: 'Allows repeatable noise realizations across BPSK and QPSK tests.',
-      },
-    ],
-    plannedOutputs: [
-      {
-        name: 'Noisy Time-Domain Signal',
-        detail: 'Overlay of clean transmitted pulse train and AWGN-corrupted samples.',
-      },
-      {
-        name: 'Received PSD Estimate',
-        detail: 'Welch periodogram comparing signal lobes against the noise floor.',
-      },
-    ],
-    keyFormula: {
-      label: 'Complex Baseband AWGN Model',
-      expression: 'r(t) = s(t) + n(t),   σ² = N₀ / 2 per dimension',
-      explanation:
-        'Noise variance scales inversely with the selected Eb/N0 and bits per symbol (k = 1 for BPSK, k = 2 for QPSK).',
-    },
-  },
   receiver: {
     id: 'receiver',
     title: 'Receiver',

@@ -4,12 +4,14 @@ import type {ModulationScheme, SectionId} from '../../types/simulator';
 interface SystemBlockDiagramProps {
   modulation: ModulationScheme;
   rollOff: number;
+  snrDb?: number;
   onNavigate: (section: SectionId) => void;
 }
 
 export function SystemBlockDiagram({
   modulation,
   rollOff,
+  snrDb = 8,
   onNavigate,
 }: SystemBlockDiagramProps) {
   const blocks: {
@@ -27,19 +29,19 @@ export function SystemBlockDiagram({
     {
       id: 'pulse-shaping',
       title: 'Pulse Shaping',
-      detail: `Roll-off α = ${rollOff.toFixed(2)}`,
+      detail: `Roll-off α = ${rollOff.toFixed(1)}`,
       interactive: true,
     },
     {
       id: 'channel',
       title: 'AWGN Channel',
-      detail: 'Planned · Stage 2',
-      interactive: false,
+      detail: `SNR = ${snrDb.toFixed(1)} dB`,
+      interactive: true,
     },
     {
       id: 'receiver',
       title: 'Receiver',
-      detail: 'Planned · Stage 3',
+      detail: 'Planned · Later stage',
       interactive: false,
     },
     {

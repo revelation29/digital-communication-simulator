@@ -41,7 +41,10 @@ export interface ModulationSpec {
 }
 
 export interface PlannedModuleSpec {
-  id: Exclude<SectionId, 'overview' | 'modulation' | 'pulse-shaping'>;
+  id: Exclude<
+    SectionId,
+    'overview' | 'modulation' | 'pulse-shaping' | 'channel'
+  >;
   title: string;
   stageLabel: string;
   subtitle: string;
@@ -82,3 +85,29 @@ export interface ModulationSummary {
   symbolCounts: Record<string, number>;
 }
 
+export interface UnitNoisePair {
+  zI: number;
+  zQ: number;
+}
+
+export interface AwgnSymbolSample {
+  index: number;
+  bits: string;
+  txI: number;
+  txQ: number;
+  noiseI: number;
+  noiseQ: number;
+  rxI: number;
+  rxQ: number;
+  noiseMagnitude: number;
+}
+
+export interface AwgnChannelSummary {
+  scheme: ModulationScheme;
+  snrDb: number;
+  snrLinear: number;
+  noisePowerN0: number;
+  noiseStdDevPerAxis: number;
+  measuredMeanNoisePower: number;
+  samples: AwgnSymbolSample[];
+}
