@@ -148,7 +148,7 @@ export function Sidebar({
             <div className="flex items-center justify-between">
               <dt className="text-ink-subtle">Roll-off (α)</dt>
               <dd className="font-mono font-medium tabular-nums text-ink">
-                {rollOff.toFixed(2)}
+                {rollOff.toFixed(1)}
               </dd>
             </div>
             <div className="flex items-center justify-between">

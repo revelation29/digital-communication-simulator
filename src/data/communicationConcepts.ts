@@ -108,11 +108,19 @@ export const MODULATION_SPECS: Record<ModulationScheme, ModulationSpec> = {
 };
 
 export const ROLL_OFF_PRESETS = [
-  {value: 0, label: '0.00', description: 'Ideal sinc (min BW)'},
-  {value: 0.22, label: '0.22', description: 'UMTS / WCDMA'},
-  {value: 0.35, label: '0.35', description: 'DVB-S / SATCOM'},
-  {value: 0.5, label: '0.50', description: 'Balanced ISI'},
-  {value: 1, label: '1.00', description: 'Full raised cosine'},
+  {value: 0, label: '0.0', description: 'Ideal Nyquist (min BW)'},
+  {value: 0.2, label: '0.2', description: 'Tight roll-off'},
+  {value: 0.3, label: '0.3', description: 'Satellite / cellular'},
+  {value: 0.5, label: '0.5', description: 'Balanced ISI'},
+  {value: 0.8, label: '0.8', description: 'Wide transition'},
+  {value: 1, label: '1.0', description: 'Full raised cosine'},
+];
+
+export const BIT_RATE_PRESETS = [
+  {value: 1000, label: '1 kbps'},
+  {value: 10000, label: '10 kbps'},
+  {value: 100000, label: '100 kbps'},
+  {value: 1000000, label: '1 Mbps'},
 ];
 
 export const PLANNED_MODULES: Record<

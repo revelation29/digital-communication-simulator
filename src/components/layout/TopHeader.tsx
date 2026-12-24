@@ -71,7 +71,7 @@ export function TopHeader({
         >
           <span className="text-ink-subtle">Roll-off α</span>
           <span className="font-mono font-semibold tabular-nums text-accent">
-            {rollOff.toFixed(2)}
+            {rollOff.toFixed(1)}
           </span>
         </button>
       </div>

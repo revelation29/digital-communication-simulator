@@ -22,7 +22,8 @@ const DEFAULT_BIT_LENGTH = 16;
 export default function App() {
   const [activeSection, setActiveSection] = useState<SectionId>('overview');
   const [modulation, setModulation] = useState<ModulationScheme>('BPSK');
-  const [rollOff, setRollOff] = useState<number>(0.35);
+  const [rollOff, setRollOff] = useState<number>(0.3);
+  const [bitRateBps, setBitRateBps] = useState<number>(10000);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   const [bitLength, setBitLength] = useState<number>(DEFAULT_BIT_LENGTH);
@@ -152,7 +153,9 @@ export default function App() {
           <PulseShapingSection
             modulation={modulation}
             rollOff={rollOff}
+            bitRateBps={bitRateBps}
             onChangeRollOff={setRollOff}
+            onChangeBitRate={setBitRateBps}
             onSelectModulation={handleSelectModulation}
           />
         );
@@ -199,7 +202,7 @@ export default function App() {
         <footer className="border-t border-line bg-surface/60 px-4 py-4 text-xs text-ink-subtle sm:px-8">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
             <span>Digital Communication Simulator – Group 6</span>
-            <span>Stage 2 · BPSK &amp; QPSK modulation workbench</span>
+            <span>Stage 3 · Pulse shaping &amp; bandwidth calculation</span>
           </div>
         </footer>
       </div>
