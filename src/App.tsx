@@ -18,15 +18,16 @@ import type {
 import {applyAwgnChannel, generateUnitNoisePairs} from './utils/awgn';
 import {calculateBerFromBits, runBerSweepSimulation} from './utils/ber';
 import {
-  ensureEvenBitsForQPSK,
+  alignBitsForScheme,
   generateRandomBits,
+  getSchemeBitsPerSymbol,
   modulateBits,
 } from './utils/modulation';
 import {demodulateReceivedSamples} from './utils/receiver';
 
-const DEFAULT_BIT_LENGTH = 16;
+const DEFAULT_BIT_LENGTH = 24;
 const DEFAULT_SNR_DB = 8;
-const DEFAULT_SWEEP_BITS = 10000;
+const DEFAULT_SWEEP_BITS = 12000;
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<SectionId>('overview');
@@ -106,32 +107,24 @@ export default function App() {
       return;
     }
 
-    if (scheme === 'QPSK') {
-      const {bits: evenBits, padded} = ensureEvenBitsForQPSK(bits);
-      const nextResult = modulateBits(evenBits, scheme);
-      const nextNoise = generateUnitNoisePairs(nextResult.symbolCount);
-      setBits(evenBits);
-      setModulationResult(nextResult);
-      setUnitNoisePairs(nextNoise);
-      setPendingModulation(false);
-      setAdjustmentNote(
-        padded
-          ? 'Added 1 random bit to maintain an even length for QPSK.'
-          : null,
-      );
-    } else {
-      const nextResult = modulateBits(bits, scheme);
-      const nextNoise = generateUnitNoisePairs(nextResult.symbolCount);
-      setModulationResult(nextResult);
-      setUnitNoisePairs(nextNoise);
-      setPendingModulation(false);
-      setAdjustmentNote(null);
-    }
+    const {bits: alignedBits, paddedCount} = alignBitsForScheme(bits, scheme);
+    const nextResult = modulateBits(alignedBits, scheme);
+    const nextNoise = generateUnitNoisePairs(nextResult.symbolCount);
+    setBits(alignedBits);
+    setModulationResult(nextResult);
+    setUnitNoisePairs(nextNoise);
+    setPendingModulation(false);
+    setAdjustmentNote(
+      paddedCount > 0
+        ? `Added ${paddedCount} random bit${paddedCount === 1 ? '' : 's'} to align length to a multiple of ${getSchemeBitsPerSymbol(scheme)} for ${scheme}.`
+        : null,
+    );
   };
 
   const handleChangeBitLength = (length: number) => {
-    const safeLength =
-      modulation === 'QPSK' && length % 2 !== 0 ? length + 1 : length;
+    const k = getSchemeBitsPerSymbol(modulation);
+    const rem = length % k;
+    const safeLength = rem === 0 ? length : length + (k - rem);
     const freshBits = generateRandomBits(safeLength, modulation);
     const nextResult = modulateBits(freshBits, modulation);
     setBitLength(safeLength);
@@ -141,7 +134,7 @@ export default function App() {
     setPendingModulation(false);
     setReceiverStale(true);
     setAdjustmentNote(
-      `Generated ${freshBits.length} random bits for ${modulation}.`,
+      `Generated ${freshBits.length} random bits (${nextResult.symbolCount} symbols) for ${modulation}.`,
     );
   };
 
@@ -169,10 +162,12 @@ export default function App() {
     if (bits.length === 0) {
       return;
     }
-    const effectiveBits =
-      modulation === 'QPSK' ? ensureEvenBitsForQPSK(bits) : {bits, padded: false};
-    setBits(effectiveBits.bits);
-    const result = modulateBits(effectiveBits.bits, modulation);
+    const {bits: alignedBits, paddedCount} = alignBitsForScheme(
+      bits,
+      modulation,
+    );
+    setBits(alignedBits);
+    const result = modulateBits(alignedBits, modulation);
     setModulationResult(result);
     if (unitNoisePairs.length !== result.symbolCount) {
       setUnitNoisePairs(generateUnitNoisePairs(result.symbolCount));
@@ -180,8 +175,8 @@ export default function App() {
     setPendingModulation(false);
     setReceiverStale(true);
     setAdjustmentNote(
-      effectiveBits.padded
-        ? `Added 1 random bit for even length and modulated ${result.symbolCount} QPSK symbols.`
+      paddedCount > 0
+        ? `Added ${paddedCount} random bit${paddedCount === 1 ? '' : 's'} for complete ${modulation} groups and modulated ${result.symbolCount} symbols.`
         : `Modulated ${result.bitCount} bits into ${result.symbolCount} ${modulation} symbols.`,
     );
   };
@@ -376,7 +371,7 @@ export default function App() {
         <footer className="border-t border-line bg-surface/60 px-4 py-4 text-xs text-ink-subtle sm:px-8">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
             <span>Digital Communication Simulator – Group 6</span>
-            <span>Stage 8 · Performance analysis &amp; BER evaluation</span>
+            <span>Stage 9 · BPSK, QPSK, 8-PSK &amp; 16-QAM simulator</span>
           </div>
         </footer>
       </div>

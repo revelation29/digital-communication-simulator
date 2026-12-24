@@ -36,10 +36,20 @@ export function normalizeRollOff(value: number): number {
 }
 
 /**
- * Returns bits per symbol (k): 1 for BPSK, 2 for QPSK.
+ * Returns bits per symbol (k):
+ *   BPSK: 1, QPSK: 2, 8-PSK: 3, 16-QAM: 4
  */
 export function getBitsPerSymbol(scheme: ModulationScheme): number {
-  return scheme === 'QPSK' ? 2 : 1;
+  if (scheme === '16-QAM') {
+    return 4;
+  }
+  if (scheme === '8-PSK') {
+    return 3;
+  }
+  if (scheme === 'QPSK') {
+    return 2;
+  }
+  return 1;
 }
 
 /**
@@ -94,11 +104,11 @@ export function calculatePulseShapingMetrics(
 
   const bpskSymbolRate = calculateSymbolRate(safeBitRate, 'BPSK');
   const qpskSymbolRate = calculateSymbolRate(safeBitRate, 'QPSK');
-  const symbolRate = modulation === 'QPSK' ? qpskSymbolRate : bpskSymbolRate;
+  const symbolRate = calculateSymbolRate(safeBitRate, modulation);
 
   const bpskBandwidthHz = calculateBandwidth(bpskSymbolRate, safeAlpha);
   const qpskBandwidthHz = calculateBandwidth(qpskSymbolRate, safeAlpha);
-  const bandwidthHz = modulation === 'QPSK' ? qpskBandwidthHz : bpskBandwidthHz;
+  const bandwidthHz = calculateBandwidth(symbolRate, safeAlpha);
 
   const nyquistBandwidthHz = calculateBandwidth(symbolRate, 0);
   const excessBandwidthHz = bandwidthHz - nyquistBandwidthHz;
@@ -230,8 +240,8 @@ export function generateStep4VisualizationData(
   return STEP4_ROLL_OFF_VALUES.map((alpha) => {
     const bpskBandwidthHz = calculateBandwidth(bpskRs, alpha);
     const qpskBandwidthHz = calculateBandwidth(qpskRs, alpha);
-    const activeBandwidthHz =
-      activeModulation === 'QPSK' ? qpskBandwidthHz : bpskBandwidthHz;
+    const activeRs = calculateSymbolRate(safeBitRate, activeModulation);
+    const activeBandwidthHz = calculateBandwidth(activeRs, alpha);
 
     const bpskSpectralEfficiency = calculateSpectralEfficiencyFromBandwidth(
       safeBitRate,
@@ -241,10 +251,10 @@ export function generateStep4VisualizationData(
       safeBitRate,
       qpskBandwidthHz,
     );
-    const activeSpectralEfficiency =
-      activeModulation === 'QPSK'
-        ? qpskSpectralEfficiency
-        : bpskSpectralEfficiency;
+    const activeSpectralEfficiency = calculateSpectralEfficiencyFromBandwidth(
+      safeBitRate,
+      activeBandwidthHz,
+    );
 
     return {
       alpha,

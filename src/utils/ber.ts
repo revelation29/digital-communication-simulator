@@ -5,23 +5,22 @@ import type {
   ModulationScheme,
 } from '../types/simulator';
 import {applyAwgnChannel, generateUnitNoisePairs} from './awgn';
-import {modulateBits} from './modulation';
+import {getSchemeBitsPerSymbol, modulateBits} from './modulation';
 import {demodulateReceivedSamples} from './receiver';
 
 export const BER_SNR_SWEEP_DB = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18];
 
 /**
- * Generates an arbitrary-length random binary array using Math.random().
- * (Unlike the visual workbench helper capped at 64 bits, Monte Carlo BER
- * sweeps require thousands of bits for meaningful measurements.)
+ * Generates an arbitrary-length random binary array divisible by k (bits/symbol).
  */
 export function generateMonteCarloBits(
   length: number,
   scheme: ModulationScheme,
 ): number[] {
-  const safeLength = Math.max(2, Math.floor(length));
-  const finalLength =
-    scheme === 'QPSK' && safeLength % 2 !== 0 ? safeLength + 1 : safeLength;
+  const k = getSchemeBitsPerSymbol(scheme);
+  const safeLength = Math.max(k, Math.floor(length));
+  const remainder = safeLength % k;
+  const finalLength = remainder === 0 ? safeLength : safeLength + (k - remainder);
 
   const bits = new Array<number>(finalLength);
   for (let i = 0; i < finalLength; i++) {
@@ -97,20 +96,24 @@ function simulateSinglePoint(
 }
 
 /**
- * Runs a full real BER vs. SNR simulation sweep for both BPSK and QPSK
+ * Runs a full real BER vs. SNR simulation sweep for BPSK, QPSK, 8-PSK, and 16-QAM
  * across the specified SNR array (default: 0, 2, 4, 6, 8, 10, 12, 14, 16, 18 dB).
+ * Uses LCM(1, 2, 3, 4) = 12 alignment so every scheme processes complete symbols.
  */
 export function runBerSweepSimulation(
   bitsPerPoint: number,
   runCount = 1,
   snrValues: number[] = BER_SNR_SWEEP_DB,
 ): BerSweepSummary {
-  const evenBitCount =
-    bitsPerPoint % 2 === 0 ? bitsPerPoint : bitsPerPoint + 1;
+  const remainder = bitsPerPoint % 12;
+  const alignedBitCount =
+    remainder === 0 ? bitsPerPoint : bitsPerPoint + (12 - remainder);
 
   const points: BerSweepPoint[] = snrValues.map((snrDb) => {
-    const bpsk = simulateSinglePoint('BPSK', snrDb, evenBitCount);
-    const qpsk = simulateSinglePoint('QPSK', snrDb, evenBitCount);
+    const bpsk = simulateSinglePoint('BPSK', snrDb, alignedBitCount);
+    const qpsk = simulateSinglePoint('QPSK', snrDb, alignedBitCount);
+    const psk8 = simulateSinglePoint('8-PSK', snrDb, alignedBitCount);
+    const qam16 = simulateSinglePoint('16-QAM', snrDb, alignedBitCount);
 
     return {
       snrDb,
@@ -124,11 +127,21 @@ export function runBerSweepSimulation(
       qpskIncorrectBits: qpsk.incorrectBits,
       qpskBer: qpsk.ber,
       qpskBerPercent: qpsk.berPercent,
+      psk8TotalBits: psk8.totalBits,
+      psk8CorrectBits: psk8.correctBits,
+      psk8IncorrectBits: psk8.incorrectBits,
+      psk8Ber: psk8.ber,
+      psk8BerPercent: psk8.berPercent,
+      qam16TotalBits: qam16.totalBits,
+      qam16CorrectBits: qam16.correctBits,
+      qam16IncorrectBits: qam16.incorrectBits,
+      qam16Ber: qam16.ber,
+      qam16BerPercent: qam16.berPercent,
     };
   });
 
   return {
-    bitsPerPoint: evenBitCount,
+    bitsPerPoint: alignedBitCount,
     snrValues: [...snrValues],
     points,
     runCount,

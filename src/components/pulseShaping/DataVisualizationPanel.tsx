@@ -1,4 +1,8 @@
 import {useMemo, useState} from 'react';
+import {
+  MODULATION_COLORS,
+  MODULATION_SCHEMES,
+} from '../../data/communicationConcepts';
 import type {ModulationScheme} from '../../types/simulator';
 import {
   STEP4_ROLL_OFF_VALUES,
@@ -7,7 +11,6 @@ import {
   calculateSymbolRate,
   formatNumericValue,
   formatScaledBandwidth,
-  generateStep4VisualizationData,
   getFrequencyScale,
 } from '../../utils/pulseShaping';
 
@@ -30,64 +33,61 @@ export function DataVisualizationPanel({
 }: DataVisualizationPanelProps) {
   const [selectedAlpha, setSelectedAlpha] = useState<number | null>(null);
 
-  const points = useMemo(
-    () => generateStep4VisualizationData(bitRateBps, activeModulation),
-    [bitRateBps, activeModulation],
-  );
-
-  // Live values computed for the user's current slider alpha
-  const liveValues = useMemo(() => {
-    const bpskRs = calculateSymbolRate(bitRateBps, 'BPSK');
-    const qpskRs = calculateSymbolRate(bitRateBps, 'QPSK');
-    const activeRs = activeModulation === 'QPSK' ? qpskRs : bpskRs;
-
-    const bpskBw = calculateBandwidth(bpskRs, rollOff);
-    const qpskBw = calculateBandwidth(qpskRs, rollOff);
-    const activeBw = activeModulation === 'QPSK' ? qpskBw : bpskBw;
-
-    const bpskEff = calculateSpectralEfficiencyFromBandwidth(bitRateBps, bpskBw);
-    const qpskEff = calculateSpectralEfficiencyFromBandwidth(bitRateBps, qpskBw);
-
-    return {
-      bpskRs,
-      qpskRs,
-      activeRs,
-      bpskBw,
-      qpskBw,
-      activeBw,
-      bpskEff,
-      qpskEff,
-    };
-  }, [bitRateBps, rollOff, activeModulation]);
-
-  // Smooth curve points for Spectral Efficiency = Rb / B (true 1/(1+alpha) curve)
-  const efficiencySmoothCurves = useMemo(() => {
-    const steps = 60;
-    const bpskRs = calculateSymbolRate(bitRateBps, 'BPSK');
-    const qpskRs = calculateSymbolRate(bitRateBps, 'QPSK');
-    const yMax = 2.2;
-
-    const toX = (alpha: number) => PAD.left + alpha * PLOT_W;
-    const toY = (eff: number) => PAD.top + (1 - eff / yMax) * PLOT_H;
-
-    let bpskPath = '';
-    let qpskPath = '';
-    for (let i = 0; i <= steps; i++) {
-      const a = i / steps;
-      const bBw = calculateBandwidth(bpskRs, a);
-      const qBw = calculateBandwidth(qpskRs, a);
-      const bEff = calculateSpectralEfficiencyFromBandwidth(bitRateBps, bBw);
-      const qEff = calculateSpectralEfficiencyFromBandwidth(bitRateBps, qBw);
-      bpskPath += `${i === 0 ? 'M' : 'L'} ${toX(a).toFixed(2)} ${toY(bEff).toFixed(2)} `;
-      qpskPath += `${i === 0 ? 'M' : 'L'} ${toX(a).toFixed(2)} ${toY(qEff).toFixed(2)} `;
-    }
-
-    return {bpskPath, qpskPath, yMax, toX, toY};
+  const schemePoints = useMemo(() => {
+    const safeBitRate = Math.max(0, Number.isFinite(bitRateBps) ? bitRateBps : 0);
+    return STEP4_ROLL_OFF_VALUES.map((alpha) => {
+      const bandwidthHz: Record<ModulationScheme, number> = {
+        BPSK: 0,
+        QPSK: 0,
+        '8-PSK': 0,
+        '16-QAM': 0,
+      };
+      const efficiency: Record<ModulationScheme, number> = {
+        BPSK: 0,
+        QPSK: 0,
+        '8-PSK': 0,
+        '16-QAM': 0,
+      };
+      for (const s of MODULATION_SCHEMES) {
+        const rs = calculateSymbolRate(safeBitRate, s);
+        const bw = calculateBandwidth(rs, alpha);
+        bandwidthHz[s] = bw;
+        efficiency[s] = calculateSpectralEfficiencyFromBandwidth(safeBitRate, bw);
+      }
+      return {alpha, bandwidthHz, efficiency};
+    });
   }, [bitRateBps]);
 
-  // Bandwidth chart scaling
+  const liveValues = useMemo(() => {
+    const safeBitRate = Math.max(0, Number.isFinite(bitRateBps) ? bitRateBps : 0);
+    const rs: Record<ModulationScheme, number> = {
+      BPSK: 0,
+      QPSK: 0,
+      '8-PSK': 0,
+      '16-QAM': 0,
+    };
+    const bw: Record<ModulationScheme, number> = {
+      BPSK: 0,
+      QPSK: 0,
+      '8-PSK': 0,
+      '16-QAM': 0,
+    };
+    const eff: Record<ModulationScheme, number> = {
+      BPSK: 0,
+      QPSK: 0,
+      '8-PSK': 0,
+      '16-QAM': 0,
+    };
+    for (const s of MODULATION_SCHEMES) {
+      rs[s] = calculateSymbolRate(safeBitRate, s);
+      bw[s] = calculateBandwidth(rs[s], rollOff);
+      eff[s] = calculateSpectralEfficiencyFromBandwidth(safeBitRate, bw[s]);
+    }
+    return {rs, bw, eff};
+  }, [bitRateBps, rollOff]);
+
   const bwChart = useMemo(() => {
-    const maxBwHz = Math.max(100, ...points.map((p) => p.bpskBandwidthHz));
+    const maxBwHz = Math.max(100, ...schemePoints.map((p) => p.bandwidthHz.BPSK));
     const scale = getFrequencyScale(maxBwHz);
     const maxScaled = maxBwHz / scale.divisor;
     const yMaxScaled = maxScaled * 1.12;
@@ -96,19 +96,20 @@ export function DataVisualizationPanel({
     const toY = (hz: number) =>
       PAD.top + (1 - hz / scale.divisor / yMaxScaled) * PLOT_H;
 
-    const bpskPath = points
-      .map(
-        (pt, i) =>
-          `${i === 0 ? 'M' : 'L'} ${toX(pt.alpha).toFixed(2)} ${toY(pt.bpskBandwidthHz).toFixed(2)}`,
-      )
-      .join(' ');
-
-    const qpskPath = points
-      .map(
-        (pt, i) =>
-          `${i === 0 ? 'M' : 'L'} ${toX(pt.alpha).toFixed(2)} ${toY(pt.qpskBandwidthHz).toFixed(2)}`,
-      )
-      .join(' ');
+    const paths: Record<ModulationScheme, string> = {
+      BPSK: '',
+      QPSK: '',
+      '8-PSK': '',
+      '16-QAM': '',
+    };
+    for (const s of MODULATION_SCHEMES) {
+      paths[s] = schemePoints
+        .map(
+          (pt, i) =>
+            `${i === 0 ? 'M' : 'L'} ${toX(pt.alpha).toFixed(2)} ${toY(pt.bandwidthHz[s]).toFixed(2)}`,
+        )
+        .join(' ');
+    }
 
     const yTicks = Array.from({length: 5}, (_, i) => {
       const value = (maxScaled * i) / 4;
@@ -118,36 +119,50 @@ export function DataVisualizationPanel({
       };
     });
 
-    return {scale, toX, toY, bpskPath, qpskPath, yTicks};
-  }, [points]);
+    return {scale, toX, toY, paths, yTicks};
+  }, [schemePoints]);
 
-  // Determine which point is currently inspected in the readout strips
-  const inspectedPoint =
+  const effChart = useMemo(() => {
+    const safeBitRate = Math.max(0, Number.isFinite(bitRateBps) ? bitRateBps : 0);
+    const steps = 60;
+    const yMax = 4.3;
+    const toX = (alpha: number) => PAD.left + alpha * PLOT_W;
+    const toY = (eff: number) => PAD.top + (1 - eff / yMax) * PLOT_H;
+
+    const paths: Record<ModulationScheme, string> = {
+      BPSK: '',
+      QPSK: '',
+      '8-PSK': '',
+      '16-QAM': '',
+    };
+    for (const s of MODULATION_SCHEMES) {
+      const rs = calculateSymbolRate(safeBitRate, s);
+      let d = '';
+      for (let i = 0; i <= steps; i++) {
+        const a = i / steps;
+        const bw = calculateBandwidth(rs, a);
+        const eff = calculateSpectralEfficiencyFromBandwidth(safeBitRate, bw);
+        d += `${i === 0 ? 'M' : 'L'} ${toX(a).toFixed(2)} ${toY(eff).toFixed(2)} `;
+      }
+      paths[s] = d;
+    }
+
+    return {paths, toX, toY, yTicks: [0, 1, 2, 3, 4]};
+  }, [bitRateBps]);
+
+  const inspected =
     selectedAlpha !== null
-      ? points.find((p) => p.alpha === selectedAlpha) ?? null
+      ? schemePoints.find((p) => p.alpha === selectedAlpha) ?? null
       : null;
 
-  const displayAlpha = inspectedPoint ? inspectedPoint.alpha : rollOff;
-  const displayBpskBw = inspectedPoint
-    ? inspectedPoint.bpskBandwidthHz
-    : liveValues.bpskBw;
-  const displayQpskBw = inspectedPoint
-    ? inspectedPoint.qpskBandwidthHz
-    : liveValues.qpskBw;
-  const displayActiveBw =
-    activeModulation === 'QPSK' ? displayQpskBw : displayBpskBw;
-  const displayBpskEff = inspectedPoint
-    ? inspectedPoint.bpskSpectralEfficiency
-    : liveValues.bpskEff;
-  const displayQpskEff = inspectedPoint
-    ? inspectedPoint.qpskSpectralEfficiency
-    : liveValues.qpskEff;
-
-  const efficiencyYTicks = [0, 0.5, 1.0, 1.5, 2.0];
+  const displayAlpha = inspected ? inspected.alpha : rollOff;
+  const displayBw = inspected ? inspected.bandwidthHz : liveValues.bw;
+  const displayEff = inspected ? inspected.efficiency : liveValues.eff;
+  const activeColor = MODULATION_COLORS[activeModulation];
 
   return (
     <section
-      aria-label="Step 4 Data Visualization"
+      aria-label="Data Visualization"
       className="space-y-6"
     >
       {/* Section Header */}
@@ -158,13 +173,15 @@ export function DataVisualizationPanel({
           </h2>
           <p className="mt-1 text-sm text-ink-muted">
             Computed across discrete roll-off values{' '}
-            <span className="font-mono text-ink">0, 0.25, 0.5, 0.75, 1</span>.
-            Hover or click any point to inspect exact values in both graphs.
+            <span className="font-mono text-ink">0, 0.25, 0.5, 0.75, 1</span>{' '}
+            for BPSK, QPSK, 8-PSK, and 16-QAM. Hover or click any point to
+            inspect exact values.
           </p>
         </div>
         <span className="font-mono text-xs tabular-nums text-ink-subtle">
-          {activeModulation} · Rs = {formatNumericValue(liveValues.activeRs, 2)}{' '}
-          sym/s · Rb = {formatNumericValue(bitRateBps, 0)} bps
+          {activeModulation} · Rs ={' '}
+          {formatNumericValue(liveValues.rs[activeModulation], 2)} sym/s · Rb ={' '}
+          {formatNumericValue(bitRateBps, 0)} bps
         </span>
       </div>
 
@@ -179,50 +196,35 @@ export function DataVisualizationPanel({
               </h3>
               <p className="mt-0.5 text-xs text-ink-subtle">
                 B = (1 + α) × Rs · Highlighting {activeModulation} (
-                {formatNumericValue(liveValues.activeRs, 0)} sym/s)
+                {formatNumericValue(liveValues.rs[activeModulation], 0)} sym/s)
               </p>
             </div>
 
-            {/* Legend */}
             <div className="flex flex-wrap items-center gap-3 text-xs">
-              <span className="inline-flex items-center gap-1.5 text-ink-muted">
-                <span
-                  className="inline-block h-0.5 w-4 rounded-full bg-accent"
-                  aria-hidden="true"
-                />
-                <span
-                  className={
-                    activeModulation === 'BPSK'
-                      ? 'font-semibold text-ink'
-                      : undefined
-                  }
-                >
-                  BPSK
+              {MODULATION_SCHEMES.map((s) => (
+                <span key={`bw-lg-${s}`} className="inline-flex items-center gap-1.5 text-ink-muted">
+                  <span
+                    className="inline-block h-0.5 w-3.5 rounded-full"
+                    style={{backgroundColor: MODULATION_COLORS[s]}}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={
+                      activeModulation === s ? 'font-semibold text-ink' : undefined
+                    }
+                  >
+                    {s}
+                  </span>
                 </span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-ink-muted">
-                <span
-                  className="inline-block h-0.5 w-4 rounded-full bg-qpsk"
-                  aria-hidden="true"
-                />
-                <span
-                  className={
-                    activeModulation === 'QPSK'
-                      ? 'font-semibold text-ink'
-                      : undefined
-                  }
-                >
-                  QPSK
-                </span>
-              </span>
+              ))}
             </div>
           </div>
 
           {/* Readout Strip */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-y border-line py-2 text-xs">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-y border-line py-2 text-xs">
             <span>
               <span className="text-ink-subtle">
-                {inspectedPoint ? 'Point α: ' : 'Slider α: '}
+                {inspected ? 'Point α: ' : 'Slider α: '}
               </span>
               <span className="font-mono font-semibold tabular-nums text-ink">
                 {displayAlpha.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')}
@@ -231,15 +233,14 @@ export function DataVisualizationPanel({
             <span>
               <span className="text-ink-subtle">{activeModulation} B: </span>
               <span
-                className={`font-mono font-semibold tabular-nums ${
-                  activeModulation === 'QPSK' ? 'text-qpsk' : 'text-accent'
-                }`}
+                className="font-mono font-semibold tabular-nums"
+                style={{color: activeColor}}
               >
-                {formatScaledBandwidth(displayActiveBw)}
+                {formatScaledBandwidth(displayBw[activeModulation])}
               </span>
             </span>
             <span className="font-mono tabular-nums text-ink-subtle">
-              ({formatNumericValue(displayActiveBw, 0)} Hz)
+              ({formatNumericValue(displayBw[activeModulation], 0)} Hz)
             </span>
           </div>
 
@@ -252,7 +253,6 @@ export function DataVisualizationPanel({
               aria-label={`Roll-off factor versus bandwidth graph at ${bitRateBps} bps`}
               onMouseLeave={() => setSelectedAlpha(null)}
             >
-              {/* Horizontal Grid + Y Ticks */}
               {bwChart.yTicks.map((tick) => (
                 <g key={`bw-y-${tick.value}`}>
                   <line
@@ -276,7 +276,6 @@ export function DataVisualizationPanel({
                 </g>
               ))}
 
-              {/* Vertical Grid at exact discrete alpha values */}
               {STEP4_ROLL_OFF_VALUES.map((alpha) => (
                 <line
                   key={`bw-xg-${alpha}`}
@@ -289,7 +288,6 @@ export function DataVisualizationPanel({
                 />
               ))}
 
-              {/* Current Slider Roll-off Marker Line */}
               <line
                 x1={bwChart.toX(rollOff)}
                 y1={PAD.top}
@@ -300,40 +298,31 @@ export function DataVisualizationPanel({
                 strokeDasharray="4 4"
               />
 
-              {/* BPSK & QPSK Lines */}
-              <path
-                d={bwChart.bpskPath}
-                fill="none"
-                stroke="#1d4ed8"
-                strokeWidth={activeModulation === 'BPSK' ? 3 : 1.75}
-                strokeOpacity={activeModulation === 'BPSK' ? 1 : 0.45}
-                strokeLinecap="round"
-              />
-              <path
-                d={bwChart.qpskPath}
-                fill="none"
-                stroke="#0f766e"
-                strokeWidth={activeModulation === 'QPSK' ? 3 : 1.75}
-                strokeOpacity={activeModulation === 'QPSK' ? 1 : 0.45}
-                strokeLinecap="round"
-              />
+              {MODULATION_SCHEMES.map((s) => (
+                <path
+                  key={`bw-path-${s}`}
+                  d={bwChart.paths[s]}
+                  fill="none"
+                  stroke={MODULATION_COLORS[s]}
+                  strokeWidth={activeModulation === s ? 3 : 1.6}
+                  strokeOpacity={activeModulation === s ? 1 : 0.45}
+                  strokeLinecap="round"
+                />
+              ))}
 
-              {/* Live slider dot on active curve */}
               <circle
                 cx={bwChart.toX(rollOff)}
-                cy={bwChart.toY(liveValues.activeBw)}
+                cy={bwChart.toY(liveValues.bw[activeModulation])}
                 r={4.5}
-                fill={activeModulation === 'QPSK' ? '#0f766e' : '#1d4ed8'}
+                fill={activeColor}
                 stroke="#ffffff"
                 strokeWidth="1.5"
               />
 
-              {/* Interactive Discrete Points (0, 0.25, 0.5, 0.75, 1) */}
-              {points.map((pt) => {
+              {schemePoints.map((pt) => {
                 const x = bwChart.toX(pt.alpha);
-                const yBpsk = bwChart.toY(pt.bpskBandwidthHz);
-                const yQpsk = bwChart.toY(pt.qpskBandwidthHz);
                 const isSelected = selectedAlpha === pt.alpha;
+                const yActive = bwChart.toY(pt.bandwidthHz[activeModulation]);
 
                 return (
                   <g
@@ -351,50 +340,37 @@ export function DataVisualizationPanel({
                       height={PLOT_H}
                       fill="transparent"
                     />
-                    <circle
-                      cx={x}
-                      cy={yBpsk}
-                      r={isSelected ? 6 : 4}
-                      fill={isSelected ? '#1d4ed8' : '#ffffff'}
-                      stroke="#1d4ed8"
-                      strokeWidth={isSelected ? 2.5 : 2}
-                      strokeOpacity={
-                        activeModulation === 'BPSK' || isSelected ? 1 : 0.5
-                      }
-                    />
-                    <circle
-                      cx={x}
-                      cy={yQpsk}
-                      r={isSelected ? 6 : 4}
-                      fill={isSelected ? '#0f766e' : '#ffffff'}
-                      stroke="#0f766e"
-                      strokeWidth={isSelected ? 2.5 : 2}
-                      strokeOpacity={
-                        activeModulation === 'QPSK' || isSelected ? 1 : 0.5
-                      }
-                    />
+                    {MODULATION_SCHEMES.map((s) => (
+                      <circle
+                        key={`bw-dot-${s}-${pt.alpha}`}
+                        cx={x}
+                        cy={bwChart.toY(pt.bandwidthHz[s])}
+                        r={isSelected ? 5 : activeModulation === s ? 3.8 : 2.8}
+                        fill={isSelected ? MODULATION_COLORS[s] : '#ffffff'}
+                        stroke={MODULATION_COLORS[s]}
+                        strokeWidth={isSelected ? 2 : 1.75}
+                        strokeOpacity={
+                          activeModulation === s || isSelected ? 1 : 0.5
+                        }
+                      />
+                    ))}
                     {isSelected && (
                       <text
                         x={pt.alpha > 0.75 ? x - 8 : x + 8}
-                        y={
-                          (activeModulation === 'QPSK' ? yQpsk : yBpsk) - 10
-                        }
+                        y={yActive - 10}
                         fontSize="10"
                         fontFamily="IBM Plex Mono, monospace"
                         fontWeight="600"
-                        fill={
-                          activeModulation === 'QPSK' ? '#0f766e' : '#1d4ed8'
-                        }
+                        fill={activeColor}
                         textAnchor={pt.alpha > 0.75 ? 'end' : 'start'}
                       >
-                        {formatScaledBandwidth(pt.activeBandwidthHz)}
+                        {formatScaledBandwidth(pt.bandwidthHz[activeModulation])}
                       </text>
                     )}
                   </g>
                 );
               })}
 
-              {/* X-axis tick labels */}
               {STEP4_ROLL_OFF_VALUES.map((alpha) => (
                 <text
                   key={`bw-xl-${alpha}`}
@@ -410,7 +386,6 @@ export function DataVisualizationPanel({
                 </text>
               ))}
 
-              {/* Axis Titles */}
               <text
                 x={PAD.left + PLOT_W / 2}
                 y={CHART_H - 10}
@@ -446,51 +421,51 @@ export function DataVisualizationPanel({
                 Roll-off Factor (α) vs. Spectral Efficiency
               </h3>
               <p className="mt-0.5 text-xs text-ink-subtle">
-                η = Bit Rate / Bandwidth · Comparing BPSK and QPSK
+                η = Bit Rate / Bandwidth · Comparing all 4 modulation schemes
               </p>
             </div>
 
-            {/* Legend */}
             <div className="flex flex-wrap items-center gap-3 text-xs">
-              <span className="inline-flex items-center gap-1.5 text-ink-muted">
-                <span
-                  className="inline-block h-0.5 w-4 rounded-full bg-accent"
-                  aria-hidden="true"
-                />
-                BPSK
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-ink-muted">
-                <span
-                  className="inline-block h-0.5 w-4 rounded-full bg-qpsk"
-                  aria-hidden="true"
-                />
-                QPSK
-              </span>
+              {MODULATION_SCHEMES.map((s) => (
+                <span key={`eff-lg-${s}`} className="inline-flex items-center gap-1.5 text-ink-muted">
+                  <span
+                    className="inline-block h-0.5 w-3.5 rounded-full"
+                    style={{backgroundColor: MODULATION_COLORS[s]}}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={
+                      activeModulation === s ? 'font-semibold text-ink' : undefined
+                    }
+                  >
+                    {s}
+                  </span>
+                </span>
+              ))}
             </div>
           </div>
 
           {/* Readout Strip */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-y border-line py-2 text-xs">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-y border-line py-2 text-xs">
             <span>
               <span className="text-ink-subtle">
-                {inspectedPoint ? 'Point α: ' : 'Slider α: '}
+                {inspected ? 'α: ' : 'α: '}
               </span>
               <span className="font-mono font-semibold tabular-nums text-ink">
                 {displayAlpha.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')}
               </span>
             </span>
-            <span>
-              <span className="text-ink-subtle">BPSK: </span>
-              <span className="font-mono font-semibold tabular-nums text-accent">
-                {displayBpskEff.toFixed(3)} bps/Hz
+            {MODULATION_SCHEMES.map((s) => (
+              <span key={`eff-rd-${s}`}>
+                <span className="text-ink-subtle">{s}: </span>
+                <span
+                  className="font-mono font-semibold tabular-nums"
+                  style={{color: MODULATION_COLORS[s]}}
+                >
+                  {displayEff[s].toFixed(2)}
+                </span>
               </span>
-            </span>
-            <span>
-              <span className="text-ink-subtle">QPSK: </span>
-              <span className="font-mono font-semibold tabular-nums text-qpsk">
-                {displayQpskEff.toFixed(3)} bps/Hz
-              </span>
-            </span>
+            ))}
           </div>
 
           {/* SVG Graph 2 */}
@@ -499,12 +474,11 @@ export function DataVisualizationPanel({
               viewBox={`0 0 ${CHART_W} ${CHART_H}`}
               className="h-auto w-full min-w-[400px]"
               role="img"
-              aria-label="Roll-off factor versus spectral efficiency comparing BPSK and QPSK"
+              aria-label="Roll-off factor versus spectral efficiency comparing BPSK, QPSK, 8-PSK, and 16-QAM"
               onMouseLeave={() => setSelectedAlpha(null)}
             >
-              {/* Horizontal Grid + Y Ticks */}
-              {efficiencyYTicks.map((val) => {
-                const y = efficiencySmoothCurves.toY(val);
+              {effChart.yTicks.map((val) => {
+                const y = effChart.toY(val);
                 return (
                   <g key={`eff-y-${val}`}>
                     <line
@@ -529,73 +503,54 @@ export function DataVisualizationPanel({
                 );
               })}
 
-              {/* Vertical Grid at exact discrete alpha values */}
               {STEP4_ROLL_OFF_VALUES.map((alpha) => (
                 <line
                   key={`eff-xg-${alpha}`}
-                  x1={efficiencySmoothCurves.toX(alpha)}
+                  x1={effChart.toX(alpha)}
                   y1={PAD.top}
-                  x2={efficiencySmoothCurves.toX(alpha)}
+                  x2={effChart.toX(alpha)}
                   y2={PAD.top + PLOT_H}
                   stroke="#f1f5f9"
                   strokeWidth="1"
                 />
               ))}
 
-              {/* Current Slider Roll-off Marker Line */}
               <line
-                x1={efficiencySmoothCurves.toX(rollOff)}
+                x1={effChart.toX(rollOff)}
                 y1={PAD.top}
-                x2={efficiencySmoothCurves.toX(rollOff)}
+                x2={effChart.toX(rollOff)}
                 y2={PAD.top + PLOT_H}
                 stroke="#64748b"
                 strokeWidth="1.25"
                 strokeDasharray="4 4"
               />
 
-              {/* Smooth BPSK & QPSK Curves */}
-              <path
-                d={efficiencySmoothCurves.bpskPath}
-                fill="none"
-                stroke="#1d4ed8"
-                strokeWidth={activeModulation === 'BPSK' ? 3 : 2}
-                strokeLinecap="round"
-              />
-              <path
-                d={efficiencySmoothCurves.qpskPath}
-                fill="none"
-                stroke="#0f766e"
-                strokeWidth={activeModulation === 'QPSK' ? 3 : 2}
-                strokeLinecap="round"
-              />
+              {MODULATION_SCHEMES.map((s) => (
+                <path
+                  key={`eff-path-${s}`}
+                  d={effChart.paths[s]}
+                  fill="none"
+                  stroke={MODULATION_COLORS[s]}
+                  strokeWidth={activeModulation === s ? 3 : 1.75}
+                  strokeOpacity={activeModulation === s ? 1 : 0.72}
+                  strokeLinecap="round"
+                />
+              ))}
 
-              {/* Live slider dots */}
-              <circle
-                cx={efficiencySmoothCurves.toX(rollOff)}
-                cy={efficiencySmoothCurves.toY(liveValues.bpskEff)}
-                r={4}
-                fill="#1d4ed8"
-                stroke="#ffffff"
-                strokeWidth="1.5"
-              />
-              <circle
-                cx={efficiencySmoothCurves.toX(rollOff)}
-                cy={efficiencySmoothCurves.toY(liveValues.qpskEff)}
-                r={4}
-                fill="#0f766e"
-                stroke="#ffffff"
-                strokeWidth="1.5"
-              />
+              {MODULATION_SCHEMES.map((s) => (
+                <circle
+                  key={`eff-live-${s}`}
+                  cx={effChart.toX(rollOff)}
+                  cy={effChart.toY(liveValues.eff[s])}
+                  r={activeModulation === s ? 4.5 : 3.2}
+                  fill={MODULATION_COLORS[s]}
+                  stroke="#ffffff"
+                  strokeWidth="1.4"
+                />
+              ))}
 
-              {/* Interactive Discrete Points (0, 0.25, 0.5, 0.75, 1) */}
-              {points.map((pt) => {
-                const x = efficiencySmoothCurves.toX(pt.alpha);
-                const yBpsk = efficiencySmoothCurves.toY(
-                  pt.bpskSpectralEfficiency,
-                );
-                const yQpsk = efficiencySmoothCurves.toY(
-                  pt.qpskSpectralEfficiency,
-                );
+              {schemePoints.map((pt) => {
+                const x = effChart.toX(pt.alpha);
                 const isSelected = selectedAlpha === pt.alpha;
 
                 return (
@@ -614,57 +569,25 @@ export function DataVisualizationPanel({
                       height={PLOT_H}
                       fill="transparent"
                     />
-                    <circle
-                      cx={x}
-                      cy={yBpsk}
-                      r={isSelected ? 6 : 4}
-                      fill={isSelected ? '#1d4ed8' : '#ffffff'}
-                      stroke="#1d4ed8"
-                      strokeWidth={isSelected ? 2.5 : 2}
-                    />
-                    <circle
-                      cx={x}
-                      cy={yQpsk}
-                      r={isSelected ? 6 : 4}
-                      fill={isSelected ? '#0f766e' : '#ffffff'}
-                      stroke="#0f766e"
-                      strokeWidth={isSelected ? 2.5 : 2}
-                    />
-                    {isSelected && (
-                      <>
-                        <text
-                          x={pt.alpha > 0.75 ? x - 8 : x + 8}
-                          y={yQpsk - 9}
-                          fontSize="10"
-                          fontFamily="IBM Plex Mono, monospace"
-                          fontWeight="600"
-                          fill="#0f766e"
-                          textAnchor={pt.alpha > 0.75 ? 'end' : 'start'}
-                        >
-                          {pt.qpskSpectralEfficiency.toFixed(2)}
-                        </text>
-                        <text
-                          x={pt.alpha > 0.75 ? x - 8 : x + 8}
-                          y={yBpsk + 16}
-                          fontSize="10"
-                          fontFamily="IBM Plex Mono, monospace"
-                          fontWeight="600"
-                          fill="#1d4ed8"
-                          textAnchor={pt.alpha > 0.75 ? 'end' : 'start'}
-                        >
-                          {pt.bpskSpectralEfficiency.toFixed(2)}
-                        </text>
-                      </>
-                    )}
+                    {MODULATION_SCHEMES.map((s) => (
+                      <circle
+                        key={`eff-dot-${s}-${pt.alpha}`}
+                        cx={x}
+                        cy={effChart.toY(pt.efficiency[s])}
+                        r={isSelected ? 5 : 3.2}
+                        fill={isSelected ? MODULATION_COLORS[s] : '#ffffff'}
+                        stroke={MODULATION_COLORS[s]}
+                        strokeWidth={isSelected ? 2 : 1.6}
+                      />
+                    ))}
                   </g>
                 );
               })}
 
-              {/* X-axis tick labels */}
               {STEP4_ROLL_OFF_VALUES.map((alpha) => (
                 <text
                   key={`eff-xl-${alpha}`}
-                  x={efficiencySmoothCurves.toX(alpha)}
+                  x={effChart.toX(alpha)}
                   y={PAD.top + PLOT_H + 20}
                   fontSize="11"
                   fontFamily="IBM Plex Mono, monospace"
@@ -676,7 +599,6 @@ export function DataVisualizationPanel({
                 </text>
               ))}
 
-              {/* Axis Titles */}
               <text
                 x={PAD.left + PLOT_W / 2}
                 y={CHART_H - 10}
@@ -717,20 +639,24 @@ export function DataVisualizationPanel({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-line text-xs font-medium text-ink-subtle">
-                <th className="py-2 pr-4">Roll-off (α)</th>
-                <th className="py-2 pr-4 text-right">BPSK Bandwidth (Hz)</th>
-                <th className="py-2 pr-4 text-right">QPSK Bandwidth (Hz)</th>
-                <th className="py-2 pr-4 text-right">
-                  BPSK Efficiency (bps/Hz)
-                </th>
-                <th className="py-2 text-right">QPSK Efficiency (bps/Hz)</th>
+                <th className="py-2 pr-3">α</th>
+                {MODULATION_SCHEMES.map((s) => (
+                  <th key={`th-bw-${s}`} className="py-2 px-2 text-right whitespace-nowrap">
+                    {s} BW (Hz)
+                  </th>
+                ))}
+                {MODULATION_SCHEMES.map((s) => (
+                  <th key={`th-eff-${s}`} className="py-2 px-2 text-right whitespace-nowrap">
+                    {s} η
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-line font-mono tabular-nums text-ink">
-              {points.map((pt) => {
+              {schemePoints.map((pt) => {
                 const isSelected = selectedAlpha === pt.alpha;
                 return (
                   <tr
@@ -744,31 +670,28 @@ export function DataVisualizationPanel({
                       isSelected ? 'bg-accent-soft/70' : 'hover:bg-canvas/70'
                     }`}
                   >
-                    <td className="py-2.5 pr-4 font-semibold">{pt.alpha}</td>
-                    <td
-                      className={`py-2.5 pr-4 text-right ${
-                        activeModulation === 'BPSK'
-                          ? 'font-semibold text-accent'
-                          : 'text-ink-muted'
-                      }`}
-                    >
-                      {formatNumericValue(pt.bpskBandwidthHz, 2)}
-                    </td>
-                    <td
-                      className={`py-2.5 pr-4 text-right ${
-                        activeModulation === 'QPSK'
-                          ? 'font-semibold text-qpsk'
-                          : 'text-ink-muted'
-                      }`}
-                    >
-                      {formatNumericValue(pt.qpskBandwidthHz, 2)}
-                    </td>
-                    <td className="py-2.5 pr-4 text-right">
-                      {pt.bpskSpectralEfficiency.toFixed(3)}
-                    </td>
-                    <td className="py-2.5 text-right font-semibold text-qpsk">
-                      {pt.qpskSpectralEfficiency.toFixed(3)}
-                    </td>
+                    <td className="py-2.5 pr-3 font-semibold">{pt.alpha}</td>
+                    {MODULATION_SCHEMES.map((s) => (
+                      <td
+                        key={`td-bw-${s}`}
+                        className="py-2.5 px-2 text-right"
+                        style={
+                          activeModulation === s
+                            ? {color: MODULATION_COLORS[s], fontWeight: 600}
+                            : undefined
+                        }
+                      >
+                        {formatNumericValue(pt.bandwidthHz[s], 1)}
+                      </td>
+                    ))}
+                    {MODULATION_SCHEMES.map((s) => (
+                      <td
+                        key={`td-eff-${s}`}
+                        className="py-2.5 px-2 text-right text-ink-muted"
+                      >
+                        {pt.efficiency[s].toFixed(2)}
+                      </td>
+                    ))}
                   </tr>
                 );
               })}

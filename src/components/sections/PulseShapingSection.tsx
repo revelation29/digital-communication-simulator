@@ -2,13 +2,19 @@ import {useEffect, useState} from 'react';
 import {RotateCcw} from 'lucide-react';
 import {
   BIT_RATE_PRESETS,
+  MODULATION_COLORS,
+  MODULATION_SCHEMES,
+  MODULATION_SPECS,
   ROLL_OFF_PRESETS,
 } from '../../data/communicationConcepts';
 import type {ModulationScheme} from '../../types/simulator';
 import {
+  calculateBandwidth,
   calculatePulseShapingMetrics,
+  calculateSymbolRate,
   formatNumericValue,
   formatScaledBandwidth,
+  getBitsPerSymbol,
   normalizeRollOff,
 } from '../../utils/pulseShaping';
 import {PulseResponsePreview} from '../common/PulseResponsePreview';
@@ -105,20 +111,25 @@ export function PulseShapingSection({
 
         {/* Quick modulation switcher inline */}
         <div
-          className="inline-flex items-center rounded-lg border border-line bg-surface p-1"
+          className="inline-flex flex-wrap items-center rounded-lg border border-line bg-surface p-1"
           role="group"
           aria-label="Select modulation scheme for bandwidth calculation"
         >
-          {(['BPSK', 'QPSK'] as ModulationScheme[]).map((scheme) => (
+          {MODULATION_SCHEMES.map((scheme) => (
             <button
               key={scheme}
               type="button"
               onClick={() => onSelectModulation(scheme)}
               className={`rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 modulation === scheme
-                  ? 'bg-accent text-white'
+                  ? 'text-white'
                   : 'text-ink-muted hover:text-ink'
               }`}
+              style={
+                modulation === scheme
+                  ? {backgroundColor: MODULATION_COLORS[scheme]}
+                  : undefined
+              }
             >
               {scheme}
             </button>
@@ -234,7 +245,7 @@ export function PulseShapingSection({
             </label>
             <p className="mt-1 text-xs leading-relaxed text-ink-muted">
               Enter the source binary data rate in bits per second (bps). Held
-              constant when comparing BPSK and QPSK.
+              constant when comparing all modulation schemes.
             </p>
 
             <div className="mt-5">
@@ -314,9 +325,7 @@ export function PulseShapingSection({
               {metrics.modulation}
             </p>
             <p className="mt-1 text-xs text-ink-muted">
-              {metrics.modulation === 'BPSK'
-                ? 'Binary Phase-Shift Keying'
-                : 'Quadrature Phase-Shift Keying'}
+              {MODULATION_SPECS[metrics.modulation].fullName}
             </p>
           </div>
 
@@ -354,7 +363,7 @@ export function PulseShapingSection({
               {metrics.bitsPerSymbol}
             </p>
             <p className="mt-1 text-xs text-ink-muted">
-              {metrics.modulation === 'BPSK' ? 'Rs = Rb' : 'Rs = Rb / 2'}
+              {MODULATION_SPECS[metrics.modulation].symbolRateFactor}
             </p>
           </div>
 
@@ -395,7 +404,7 @@ export function PulseShapingSection({
       <section className="rounded-xl border border-line bg-surface p-6">
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-base font-semibold text-ink">
-            Dynamic BPSK vs. QPSK Comparison
+            Dynamic Modulation Bandwidth Comparison
           </h2>
           <span className="font-mono text-xs tabular-nums text-ink-subtle">
             Rb = {formatNumericValue(metrics.bitRateBps, 0)} bps · α ={' '}
@@ -416,31 +425,39 @@ export function PulseShapingSection({
               </tr>
             </thead>
             <tbody className="divide-y divide-line font-mono tabular-nums text-ink">
-              {(['BPSK', 'QPSK'] as ModulationScheme[]).map((scheme) => {
+              {MODULATION_SCHEMES.map((scheme) => {
                 const isSelected = modulation === scheme;
-                const k = scheme === 'BPSK' ? 1 : 2;
-                const rs =
-                  scheme === 'BPSK'
-                    ? metrics.bpskSymbolRate
-                    : metrics.qpskSymbolRate;
-                const bw =
-                  scheme === 'BPSK'
-                    ? metrics.bpskBandwidthHz
-                    : metrics.qpskBandwidthHz;
+                const k = getBitsPerSymbol(scheme);
+                const rs = calculateSymbolRate(metrics.bitRateBps, scheme);
+                const bw = calculateBandwidth(rs, metrics.rollOff);
                 const eta = k / (1 + metrics.rollOff);
+                const schemeColor = MODULATION_COLORS[scheme];
 
                 return (
                   <tr
                     key={scheme}
                     onClick={() => onSelectModulation(scheme)}
-                    className={`cursor-pointer transition-colors ${
-                      isSelected ? 'bg-accent-soft/65' : 'hover:bg-canvas/70'
-                    }`}
+                    className="cursor-pointer transition-colors hover:bg-canvas/70"
+                    style={
+                      isSelected
+                        ? {backgroundColor: `${schemeColor}12`}
+                        : undefined
+                    }
                   >
                     <td className="py-3 pr-4 font-display font-sans font-semibold text-ink">
-                      {scheme}
+                      <span className="inline-flex items-center gap-2">
+                        <span
+                          className="inline-block h-2 w-2 rounded-full"
+                          style={{backgroundColor: schemeColor}}
+                          aria-hidden="true"
+                        />
+                        {scheme}
+                      </span>
                       {isSelected && (
-                        <span className="ml-2 font-sans text-xs font-normal text-accent">
+                        <span
+                          className="ml-2 font-sans text-xs font-normal"
+                          style={{color: schemeColor}}
+                        >
                           Active
                         </span>
                       )}
@@ -509,10 +526,21 @@ export function PulseShapingSection({
             </div>
             <div>
               <dt className="text-xs text-ink-subtle">
-                Bandwidth saved by QPSK
+                Bandwidth saved vs. BPSK
               </dt>
-              <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums text-qpsk">
-                {formatNumericValue(metrics.bandwidthSavingsHz, 2)} Hz (50%)
+              <dd
+                className="mt-0.5 font-mono text-base font-semibold tabular-nums"
+                style={{color: MODULATION_COLORS[metrics.modulation]}}
+              >
+                {formatNumericValue(
+                  metrics.bpskBandwidthHz - metrics.bandwidthHz,
+                  2,
+                )}{' '}
+                Hz (
+                {Math.round(
+                  (1 - 1 / metrics.bitsPerSymbol) * 100,
+                )}
+                %)
               </dd>
             </div>
           </dl>
@@ -526,8 +554,7 @@ export function PulseShapingSection({
             Theoretical Filter Response Preview
           </h2>
           <span className="text-xs text-ink-subtle">
-            Analytical Raised-Cosine reference · AWGN, receiver detection, BER,
-            and SER planned for later stages
+            Analytical Raised-Cosine reference curves across α ∈ [0, 1]
           </span>
         </div>
 

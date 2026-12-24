@@ -5,6 +5,46 @@ import type {
   PlannedModuleSpec,
 } from '../types/simulator';
 
+export const MODULATION_SCHEMES: ModulationScheme[] = [
+  'BPSK',
+  'QPSK',
+  '8-PSK',
+  '16-QAM',
+];
+
+export const MODULATION_COLORS: Record<ModulationScheme, string> = {
+  BPSK: '#1d4ed8',
+  QPSK: '#0f766e',
+  '8-PSK': '#b45309',
+  '16-QAM': '#7e22ce',
+};
+
+const INV_SQRT2 = 1 / Math.SQRT2;
+const INV_SQRT10 = 1 / Math.sqrt(10);
+
+const QAM16_AXIS_GRAY: {bits: string; level: number; rawLabel: string}[] = [
+  {bits: '00', level: -3 * INV_SQRT10, rawLabel: '-3/√10'},
+  {bits: '01', level: -1 * INV_SQRT10, rawLabel: '-1/√10'},
+  {bits: '11', level: 1 * INV_SQRT10, rawLabel: '+1/√10'},
+  {bits: '10', level: 3 * INV_SQRT10, rawLabel: '+3/√10'},
+];
+
+const QAM16_POINTS = QAM16_AXIS_GRAY.flatMap((qAxis) =>
+  QAM16_AXIS_GRAY.map((iAxis) => {
+    const angle =
+      (Math.atan2(qAxis.level, iAxis.level) * 180) / Math.PI;
+    const deg = angle < 0 ? angle + 360 : angle;
+    return {
+      i: iAxis.level,
+      q: qAxis.level,
+      bits: `${iAxis.bits}${qAxis.bits}`,
+      phase: `${Math.round(deg)}°`,
+      inPhaseLabel: `${iAxis.rawLabel} (${iAxis.level >= 0 ? '+' : ''}${iAxis.level.toFixed(3)})`,
+      quadratureLabel: `${qAxis.rawLabel} (${qAxis.level >= 0 ? '+' : ''}${qAxis.level.toFixed(3)})`,
+    };
+  }),
+);
+
 export const NAVIGATION_ITEMS: NavigationItem[] = [
   {
     id: 'overview',
@@ -93,17 +133,131 @@ export const MODULATION_SPECS: Record<ModulationScheme, ModulationSpec> = {
       'Greater phase transition sensitivity under channel distortion',
     ],
     constellationPoints: [
-      {i: 0.7071, q: 0.7071, bits: '00', phase: '45°'},
-      {i: -0.7071, q: 0.7071, bits: '01', phase: '135°'},
-      {i: -0.7071, q: -0.7071, bits: '11', phase: '225°'},
-      {i: 0.7071, q: -0.7071, bits: '10', phase: '315°'},
+      {i: INV_SQRT2, q: INV_SQRT2, bits: '00', phase: '45°'},
+      {i: -INV_SQRT2, q: INV_SQRT2, bits: '01', phase: '135°'},
+      {i: -INV_SQRT2, q: -INV_SQRT2, bits: '11', phase: '225°'},
+      {i: INV_SQRT2, q: -INV_SQRT2, bits: '10', phase: '315°'},
     ],
     bitMapping: [
-      {bits: '00', inPhase: '+1/√2 (+0.707)', quadrature: '+1/√2 (+0.707)', phaseDeg: '45°'},
-      {bits: '01', inPhase: '-1/√2 (-0.707)', quadrature: '+1/√2 (+0.707)', phaseDeg: '135°'},
-      {bits: '11', inPhase: '-1/√2 (-0.707)', quadrature: '-1/√2 (-0.707)', phaseDeg: '225°'},
-      {bits: '10', inPhase: '+1/√2 (+0.707)', quadrature: '-1/√2 (-0.707)', phaseDeg: '315°'},
+      {
+        bits: '00',
+        inPhase: '+1/√2 (+0.707)',
+        quadrature: '+1/√2 (+0.707)',
+        phaseDeg: '45°',
+      },
+      {
+        bits: '01',
+        inPhase: '-1/√2 (-0.707)',
+        quadrature: '+1/√2 (+0.707)',
+        phaseDeg: '135°',
+      },
+      {
+        bits: '11',
+        inPhase: '-1/√2 (-0.707)',
+        quadrature: '-1/√2 (-0.707)',
+        phaseDeg: '225°',
+      },
+      {
+        bits: '10',
+        inPhase: '+1/√2 (+0.707)',
+        quadrature: '-1/√2 (-0.707)',
+        phaseDeg: '315°',
+      },
     ],
+  },
+  '8-PSK': {
+    id: '8-PSK',
+    shortName: '8-PSK',
+    fullName: '8-Phase-Shift Keying',
+    bitsPerSymbol: 3,
+    symbolRateFactor: 'Rs = Rb / 3',
+    phaseStates: '8 states (45° spacing, Es = 1)',
+    spectralEfficiencyNote: '3 bits/s/Hz (Nyquist ideal)',
+    summary:
+      'Maps 3-bit Gray-coded groups onto eight equally spaced points on the unit circle (Es = 1), increasing throughput per unit bandwidth.',
+    advantages: [
+      'Transmits 3 bits per symbol, cutting bandwidth to one-third of BPSK',
+      'Constant envelope suits nonlinear RF power amplifiers',
+      'Gray coding ensures adjacent phase errors flip only 1 bit',
+    ],
+    tradeoffs: [
+      'Smaller angular distance (45°) requires higher SNR than QPSK',
+      'More sensitive to phase noise and synchronization offsets',
+    ],
+    constellationPoints: [
+      {i: 1, q: 0, bits: '000', phase: '0°'},
+      {i: INV_SQRT2, q: INV_SQRT2, bits: '001', phase: '45°'},
+      {i: 0, q: 1, bits: '011', phase: '90°'},
+      {i: -INV_SQRT2, q: INV_SQRT2, bits: '010', phase: '135°'},
+      {i: -1, q: 0, bits: '110', phase: '180°'},
+      {i: -INV_SQRT2, q: -INV_SQRT2, bits: '111', phase: '225°'},
+      {i: 0, q: -1, bits: '101', phase: '270°'},
+      {i: INV_SQRT2, q: -INV_SQRT2, bits: '100', phase: '315°'},
+    ],
+    bitMapping: [
+      {bits: '000', inPhase: '+1.000', quadrature: '0.000', phaseDeg: '0°'},
+      {
+        bits: '001',
+        inPhase: '+1/√2 (+0.707)',
+        quadrature: '+1/√2 (+0.707)',
+        phaseDeg: '45°',
+      },
+      {bits: '011', inPhase: '0.000', quadrature: '+1.000', phaseDeg: '90°'},
+      {
+        bits: '010',
+        inPhase: '-1/√2 (-0.707)',
+        quadrature: '+1/√2 (+0.707)',
+        phaseDeg: '135°',
+      },
+      {bits: '110', inPhase: '-1.000', quadrature: '0.000', phaseDeg: '180°'},
+      {
+        bits: '111',
+        inPhase: '-1/√2 (-0.707)',
+        quadrature: '-1/√2 (-0.707)',
+        phaseDeg: '225°',
+      },
+      {bits: '101', inPhase: '0.000', quadrature: '-1.000', phaseDeg: '270°'},
+      {
+        bits: '100',
+        inPhase: '+1/√2 (+0.707)',
+        quadrature: '-1/√2 (-0.707)',
+        phaseDeg: '315°',
+      },
+    ],
+  },
+  '16-QAM': {
+    id: '16-QAM',
+    shortName: '16-QAM',
+    fullName: '16-Quadrature Amplitude Modulation',
+    bitsPerSymbol: 4,
+    symbolRateFactor: 'Rs = Rb / 4',
+    phaseStates: '16 states (4×4 Gray grid, Es = 1)',
+    spectralEfficiencyNote: '4 bits/s/Hz (Nyquist ideal)',
+    summary:
+      'Combines amplitude and phase modulation on a 4×4 Gray-coded grid scaled by 1/√10 so average symbol energy equals 1.',
+    advantages: [
+      'Carries 4 bits per symbol — four times BPSK Nyquist efficiency',
+      'Independent Gray coding on I and Q minimizes bit errors per symbol error',
+      'Better Euclidean distance than 16-PSK at identical average energy',
+    ],
+    tradeoffs: [
+      'Non-constant envelope requires linear power amplification',
+      'Needs significantly higher SNR than BPSK, QPSK, and 8-PSK',
+    ],
+    constellationPoints: QAM16_POINTS.map(({i, q, bits, phase}) => ({
+      i,
+      q,
+      bits,
+      phase,
+    })),
+    bitMapping: QAM16_POINTS.map(
+      ({bits, inPhaseLabel, quadratureLabel, phase}) => ({
+        bits,
+        inPhase: inPhaseLabel,
+        quadrature: quadratureLabel,
+        phaseDeg: phase,
+      }),
+    ),
   },
 };
 
@@ -127,46 +281,16 @@ export const PLANNED_MODULES: Record<'performance', PlannedModuleSpec> = {
   performance: {
     id: 'performance',
     title: 'Performance Analysis',
-    stageLabel: 'Planned for Stage 4',
-    subtitle: 'Bandwidth comparison, spectral efficiency & BER evaluation',
+    stageLabel: 'Interactive',
+    subtitle: 'BER evaluation across BPSK, QPSK, 8-PSK, and 16-QAM',
     description:
-      'The final stage will aggregate simulation sweeps across roll-off factors from 0 to 1, comparing theoretical versus measured Bit Error Rate (BER) and quantifying exact passband bandwidth savings between BPSK and QPSK.',
-    plannedInputs: [
-      {
-        name: 'Eb/N0 Sweep Range',
-        unit: 'dB',
-        detail: 'Start, stop, and step intervals for Monte Carlo BER curves.',
-      },
-      {
-        name: 'Roll-Off Comparison Set',
-        unit: 'α values',
-        detail: 'Multiple α selections overlaid to inspect bandwidth expansion.',
-      },
-      {
-        name: 'Trial Bit Count',
-        unit: 'bits',
-        detail: 'Number of simulated bits per operating point for confidence intervals.',
-      },
-    ],
-    plannedOutputs: [
-      {
-        name: 'BER vs Eb/N0 Plot',
-        detail: 'Logarithmic curves comparing simulated points with analytical Q(√(2Eb/N0)).',
-      },
-      {
-        name: 'Bandwidth vs Roll-Off Table',
-        detail: 'Direct comparison of null-to-null bandwidth and spectral efficiency.',
-      },
-      {
-        name: 'Exportable Lab Report Data',
-        detail: 'CSV export of sweep measurements for Group 6 documentation.',
-      },
-    ],
+      'Compares measured bit error rates across SNR values from 0 to 18 dB for all four modulation schemes.',
+    plannedInputs: [],
+    plannedOutputs: [],
     keyFormula: {
-      label: 'Theoretical Coherent BER (Gray-Coded)',
-      expression: 'P_b = Q( √(2 E_b / N₀) ) = ½ erfc( √(E_b / N₀) )',
-      explanation:
-        'Both BPSK and Gray-coded QPSK share the same bit error probability expression as a function of Eb/N0.',
+      label: 'Bit Error Rate',
+      expression: 'BER = Incorrect Bits / Total Transmitted Bits',
+      explanation: 'Measured directly from transmitted and recovered bits.',
     },
   },
 };

@@ -17,8 +17,7 @@ export function OverviewSection({
   onNavigate,
 }: OverviewSectionProps) {
   const activeSpec = MODULATION_SPECS[modulation];
-  const passbandFactor =
-    modulation === 'BPSK' ? 1 + rollOff : (1 + rollOff) / 2;
+  const passbandFactor = (1 + rollOff) / activeSpec.bitsPerSymbol;
 
   return (
     <div className="space-y-8">
@@ -35,11 +34,11 @@ export function OverviewSection({
           <strong className="font-semibold text-ink">
             roll-off factor (α)
           </strong>{' '}
-          governs occupied bandwidth, excess bandwidth, and time-domain pulse
-          decay in{' '}
-          <strong className="font-semibold text-ink">BPSK</strong> and{' '}
-          <strong className="font-semibold text-ink">QPSK</strong> digital
-          communication systems.
+          governs occupied bandwidth, excess bandwidth, and error performance in{' '}
+          <strong className="font-semibold text-ink">
+            BPSK, QPSK, 8-PSK, and 16-QAM
+          </strong>{' '}
+          digital communication systems.
         </p>
 
         {/* Project Objective */}
@@ -152,7 +151,7 @@ export function OverviewSection({
               </p>
             </div>
 
-            <div className="pt-4">
+            <div className="py-4">
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="font-display text-sm font-semibold text-ink">
                   QPSK — Quadrature Phase-Shift Keying
@@ -165,8 +164,24 @@ export function OverviewSection({
                 Transmits two bits simultaneously over orthogonal in-phase (I)
                 and quadrature (Q) axes using four equally spaced phases. At the
                 same bit rate, QPSK halves the symbol rate and required channel
-                bandwidth compared to BPSK while preserving theoretical bit
-                error performance.
+                bandwidth compared to BPSK.
+              </p>
+            </div>
+
+            <div className="pt-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="font-display text-sm font-semibold text-ink">
+                  8-PSK &amp; 16-QAM — Higher-Order Modulation
+                </h3>
+                <span className="font-mono text-xs tabular-nums text-ink-subtle">
+                  3 &amp; 4 bits / symbol
+                </span>
+              </div>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                Higher-order Gray-coded constellations pack 3 bits (8-PSK unit
+                circle) or 4 bits (16-QAM 4×4 grid scaled by 1/√10) into each
+                normalized symbol, cutting occupied bandwidth further at the
+                cost of higher required SNR.
               </p>
             </div>
           </div>

@@ -1,4 +1,5 @@
 import {Check, Play, Shuffle} from 'lucide-react';
+import {MODULATION_COLORS} from '../../data/communicationConcepts';
 import type {
   BerMetrics,
   BerSweepSummary,
@@ -20,7 +21,7 @@ interface PerformanceSectionProps {
   onGenerateAndAnalyze: () => void;
 }
 
-const SWEEP_BIT_OPTIONS = [2000, 5000, 10000, 20000];
+const SWEEP_BIT_OPTIONS = [2400, 6000, 12000, 24000];
 
 export function PerformanceSection({
   modulation,
@@ -49,7 +50,8 @@ export function PerformanceSection({
             <span className="font-mono text-ink">
               BER = Incorrect Bits / Total Transmitted Bits
             </span>
-            , then evaluate BPSK and QPSK across SNR values from 0 to 18 dB.
+            , then evaluate BPSK, QPSK, 8-PSK, and 16-QAM across SNR values
+            from 0 to 18 dB.
           </p>
         </div>
       </div>
@@ -229,8 +231,8 @@ export function PerformanceSection({
               Multi-SNR Simulation Sweep (0 to 18 dB)
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
-              Runs separate real BPSK and QPSK transmissions through the AWGN
-              channel and receiver across{' '}
+              Runs separate real BPSK, QPSK, 8-PSK, and 16-QAM transmissions
+              through the AWGN channel and receiver across{' '}
               <span className="font-mono text-ink">
                 {berSweep.snrValues.join(', ')} dB
               </span>
@@ -280,7 +282,7 @@ export function PerformanceSection({
 
           <span className="font-mono text-xs tabular-nums text-ink-subtle">
             Simulation run #{berSweep.runCount} ·{' '}
-            {(berSweep.bitsPerPoint * berSweep.points.length * 2).toLocaleString(
+            {(berSweep.bitsPerPoint * berSweep.points.length * 4).toLocaleString(
               'en-US',
             )}{' '}
             total bits simulated
@@ -288,7 +290,7 @@ export function PerformanceSection({
         </div>
       </section>
 
-      {/* Section C: Combined BPSK & QPSK BER vs SNR Graph */}
+      {/* Section C: Combined 4-Scheme BER vs SNR Graph */}
       <BerChart
         points={berSweep.points}
         bitsPerPoint={berSweep.bitsPerPoint}
@@ -307,39 +309,63 @@ export function PerformanceSection({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-line text-xs font-medium text-ink-subtle">
-                <th className="py-2.5 pr-4">SNR (dB)</th>
-                <th className="py-2.5 pr-4 text-right">BPSK Errors</th>
-                <th className="py-2.5 pr-4 text-right">BPSK BER</th>
-                <th className="py-2.5 pr-4 text-right">BPSK (%)</th>
-                <th className="py-2.5 pr-4 text-right">QPSK Errors</th>
-                <th className="py-2.5 pr-4 text-right">QPSK BER</th>
-                <th className="py-2.5 text-right">QPSK (%)</th>
+                <th className="sticky left-0 bg-surface py-2.5 pr-3 whitespace-nowrap">
+                  SNR (dB)
+                </th>
+                <th className="py-2.5 px-2 text-right whitespace-nowrap">BPSK Err</th>
+                <th className="py-2.5 px-2 text-right whitespace-nowrap">BPSK BER</th>
+                <th className="py-2.5 px-2 text-right whitespace-nowrap">QPSK Err</th>
+                <th className="py-2.5 px-2 text-right whitespace-nowrap">QPSK BER</th>
+                <th className="py-2.5 px-2 text-right whitespace-nowrap">8-PSK Err</th>
+                <th className="py-2.5 px-2 text-right whitespace-nowrap">8-PSK BER</th>
+                <th className="py-2.5 px-2 text-right whitespace-nowrap">16-QAM Err</th>
+                <th className="py-2.5 pl-2 text-right whitespace-nowrap">16-QAM BER</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line font-mono tabular-nums text-ink">
               {berSweep.points.map((pt) => (
                 <tr key={pt.snrDb} className="hover:bg-canvas/70">
-                  <td className="py-2.5 pr-4 font-semibold">{pt.snrDb} dB</td>
-                  <td className="py-2.5 pr-4 text-right text-ink-muted">
+                  <td className="sticky left-0 bg-surface py-2.5 pr-3 font-semibold whitespace-nowrap">
+                    {pt.snrDb} dB
+                  </td>
+                  <td className="py-2.5 px-2 text-right text-ink-muted">
                     {pt.bpskIncorrectBits.toLocaleString('en-US')}
                   </td>
-                  <td className="py-2.5 pr-4 text-right font-semibold text-accent">
+                  <td
+                    className="py-2.5 px-2 text-right font-semibold"
+                    style={{color: MODULATION_COLORS.BPSK}}
+                  >
                     {formatBerValue(pt.bpskBer)}
                   </td>
-                  <td className="py-2.5 pr-4 text-right text-ink-muted">
-                    {formatBerPercent(pt.bpskBerPercent)}
-                  </td>
-                  <td className="py-2.5 pr-4 text-right text-ink-muted">
+                  <td className="py-2.5 px-2 text-right text-ink-muted">
                     {pt.qpskIncorrectBits.toLocaleString('en-US')}
                   </td>
-                  <td className="py-2.5 pr-4 text-right font-semibold text-qpsk">
+                  <td
+                    className="py-2.5 px-2 text-right font-semibold"
+                    style={{color: MODULATION_COLORS.QPSK}}
+                  >
                     {formatBerValue(pt.qpskBer)}
                   </td>
-                  <td className="py-2.5 text-right text-ink-muted">
-                    {formatBerPercent(pt.qpskBerPercent)}
+                  <td className="py-2.5 px-2 text-right text-ink-muted">
+                    {pt.psk8IncorrectBits.toLocaleString('en-US')}
+                  </td>
+                  <td
+                    className="py-2.5 px-2 text-right font-semibold"
+                    style={{color: MODULATION_COLORS['8-PSK']}}
+                  >
+                    {formatBerValue(pt.psk8Ber)}
+                  </td>
+                  <td className="py-2.5 px-2 text-right text-ink-muted">
+                    {pt.qam16IncorrectBits.toLocaleString('en-US')}
+                  </td>
+                  <td
+                    className="py-2.5 pl-2 text-right font-semibold"
+                    style={{color: MODULATION_COLORS['16-QAM']}}
+                  >
+                    {formatBerValue(pt.qam16Ber)}
                   </td>
                 </tr>
               ))}
@@ -348,10 +374,10 @@ export function PerformanceSection({
         </div>
 
         <p className="mt-4 border-t border-line pt-3 text-xs text-ink-subtle">
-          Note: Because the Step 6 AWGN channel defines SNR as symbol SNR (Es/N₀
-          with unit symbol energy Es = 1), BPSK carries 1 bit per symbol while
-          QPSK carries 2 bits per symbol, giving QPSK 3 dB less energy per bit
-          (Eb/N₀) at the same channel SNR.
+          Note: The AWGN channel defines SNR as symbol SNR (Es/N₀ with normalized
+          average symbol energy Es = 1). At the same Es/N₀, higher-order schemes
+          pack more bits per symbol (k = 1, 2, 3, 4) into smaller decision
+          regions, so error rates rank BPSK ≤ QPSK ≤ 8-PSK ≤ 16-QAM.
         </p>
       </section>
     </div>

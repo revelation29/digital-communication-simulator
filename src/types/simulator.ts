@@ -6,7 +6,7 @@ export type SectionId =
   | 'receiver'
   | 'performance';
 
-export type ModulationScheme = 'BPSK' | 'QPSK';
+export type ModulationScheme = 'BPSK' | 'QPSK' | '8-PSK' | '16-QAM';
 
 export interface NavigationItem {
   id: SectionId;
@@ -158,6 +158,16 @@ export interface BerSweepPoint {
   qpskIncorrectBits: number;
   qpskBer: number;
   qpskBerPercent: number;
+  psk8TotalBits: number;
+  psk8CorrectBits: number;
+  psk8IncorrectBits: number;
+  psk8Ber: number;
+  psk8BerPercent: number;
+  qam16TotalBits: number;
+  qam16CorrectBits: number;
+  qam16IncorrectBits: number;
+  qam16Ber: number;
+  qam16BerPercent: number;
 }
 
 export interface BerSweepSummary {

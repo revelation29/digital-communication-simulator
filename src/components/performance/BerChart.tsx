@@ -1,5 +1,9 @@
 import {useMemo, useState} from 'react';
-import type {BerSweepPoint} from '../../types/simulator';
+import {
+  MODULATION_COLORS,
+  MODULATION_SCHEMES,
+} from '../../data/communicationConcepts';
+import type {BerSweepPoint, ModulationScheme} from '../../types/simulator';
 import {formatBerPercent, formatBerValue} from '../../utils/ber';
 
 interface BerChartProps {
@@ -10,10 +14,43 @@ interface BerChartProps {
 type ScaleMode = 'log' | 'linear';
 
 const CHART_W = 740;
-const CHART_H = 340;
+const CHART_H = 350;
 const PAD = {left: 72, right: 28, top: 26, bottom: 56};
 const PLOT_W = CHART_W - PAD.left - PAD.right;
 const PLOT_H = CHART_H - PAD.top - PAD.bottom;
+
+function getSchemeBer(pt: BerSweepPoint, scheme: ModulationScheme) {
+  switch (scheme) {
+    case 'BPSK':
+      return {
+        ber: pt.bpskBer,
+        percent: pt.bpskBerPercent,
+        incorrect: pt.bpskIncorrectBits,
+        total: pt.bpskTotalBits,
+      };
+    case 'QPSK':
+      return {
+        ber: pt.qpskBer,
+        percent: pt.qpskBerPercent,
+        incorrect: pt.qpskIncorrectBits,
+        total: pt.qpskTotalBits,
+      };
+    case '8-PSK':
+      return {
+        ber: pt.psk8Ber,
+        percent: pt.psk8BerPercent,
+        incorrect: pt.psk8IncorrectBits,
+        total: pt.psk8TotalBits,
+      };
+    case '16-QAM':
+      return {
+        ber: pt.qam16Ber,
+        percent: pt.qam16BerPercent,
+        incorrect: pt.qam16IncorrectBits,
+        total: pt.qam16TotalBits,
+      };
+  }
+}
 
 export function BerChart({points, bitsPerPoint}: BerChartProps) {
   const [scaleMode, setScaleMode] = useState<ScaleMode>('log');
@@ -29,7 +66,7 @@ export function BerChart({points, bitsPerPoint}: BerChartProps) {
     if (scaleMode === 'log') {
       const logMin = -5;
       const logMax = 0;
-      const logPlotH = PLOT_H - 26; // Reserve bottom track for explicit BER = 0 points
+      const logPlotH = PLOT_H - 26;
       const zeroTrackY = PAD.top + PLOT_H - 4;
 
       const toY = (ber: number) => {
@@ -51,7 +88,9 @@ export function BerChart({points, bitsPerPoint}: BerChartProps) {
 
     const maxBer = Math.max(
       0.05,
-      ...points.map((p) => Math.max(p.bpskBer, p.qpskBer)),
+      ...points.flatMap((p) =>
+        MODULATION_SCHEMES.map((s) => getSchemeBer(p, s).ber),
+      ),
     );
     const yMax = Math.ceil(maxBer * 20) / 20;
 
@@ -68,12 +107,11 @@ export function BerChart({points, bitsPerPoint}: BerChartProps) {
     return {toX, toY, yTicks, zeroTrackY: toY(0), hasZeroTrack: false};
   }, [points, minSnr, snrSpan, scaleMode]);
 
-  // Build connected path segments skipping BER = 0 points on log scale
-  const buildPath = (getter: (pt: BerSweepPoint) => number) => {
+  const buildPath = (scheme: ModulationScheme) => {
     let d = '';
     let penDown = false;
     for (const pt of points) {
-      const val = getter(pt);
+      const val = getSchemeBer(pt, scheme).ber;
       if (scaleMode === 'log' && val <= 0) {
         penDown = false;
         continue;
@@ -86,9 +124,6 @@ export function BerChart({points, bitsPerPoint}: BerChartProps) {
     return d.trim();
   };
 
-  const bpskPath = buildPath((p) => p.bpskBer);
-  const qpskPath = buildPath((p) => p.qpskBer);
-
   const inspected =
     hoveredSnr !== null
       ? points.find((p) => p.snrDb === hoveredSnr) ?? null
@@ -100,7 +135,7 @@ export function BerChart({points, bitsPerPoint}: BerChartProps) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h3 className="font-display text-base font-semibold text-ink">
-            BER vs. SNR Performance Curve (BPSK &amp; QPSK)
+            BER vs. SNR Performance Curve (BPSK, QPSK, 8-PSK &amp; 16-QAM)
           </h3>
           <p className="mt-1 text-xs text-ink-muted">
             Measured from {bitsPerPoint.toLocaleString('en-US')} random bits per
@@ -110,21 +145,17 @@ export function BerChart({points, bitsPerPoint}: BerChartProps) {
 
         <div className="flex flex-wrap items-center gap-4">
           {/* Legend */}
-          <div className="flex items-center gap-4 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-ink">
-              <span
-                className="inline-block h-0.5 w-4 rounded-full bg-accent"
-                aria-hidden="true"
-              />
-              BPSK
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-ink">
-              <span
-                className="inline-block h-0.5 w-4 rounded-full bg-qpsk"
-                aria-hidden="true"
-              />
-              QPSK
-            </span>
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            {MODULATION_SCHEMES.map((s) => (
+              <span key={`lg-${s}`} className="inline-flex items-center gap-1.5 text-ink">
+                <span
+                  className="inline-block h-0.5 w-3.5 rounded-full"
+                  style={{backgroundColor: MODULATION_COLORS[s]}}
+                  aria-hidden="true"
+                />
+                {s}
+              </span>
+            ))}
           </div>
 
           {/* Log / Linear Toggle */}
@@ -161,33 +192,27 @@ export function BerChart({points, bitsPerPoint}: BerChartProps) {
 
       {/* Live Inspected Readout Strip */}
       {inspected && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1.5 border-y border-line py-2.5 text-xs">
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-y border-line py-2.5 text-xs">
           <span>
             <span className="text-ink-subtle">SNR: </span>
             <span className="font-mono font-semibold tabular-nums text-ink">
               {inspected.snrDb} dB
             </span>
           </span>
-          <span>
-            <span className="text-ink-subtle">BPSK BER: </span>
-            <span className="font-mono font-semibold tabular-nums text-accent">
-              {formatBerValue(inspected.bpskBer)} (
-              {formatBerPercent(inspected.bpskBerPercent)})
-            </span>
-            <span className="ml-1 font-mono text-ink-subtle">
-              [{inspected.bpskIncorrectBits}/{inspected.bpskTotalBits}]
-            </span>
-          </span>
-          <span>
-            <span className="text-ink-subtle">QPSK BER: </span>
-            <span className="font-mono font-semibold tabular-nums text-qpsk">
-              {formatBerValue(inspected.qpskBer)} (
-              {formatBerPercent(inspected.qpskBerPercent)})
-            </span>
-            <span className="ml-1 font-mono text-ink-subtle">
-              [{inspected.qpskIncorrectBits}/{inspected.qpskTotalBits}]
-            </span>
-          </span>
+          {MODULATION_SCHEMES.map((s) => {
+            const stats = getSchemeBer(inspected, s);
+            return (
+              <span key={`rd-${s}`}>
+                <span className="text-ink-subtle">{s}: </span>
+                <span
+                  className="font-mono font-semibold tabular-nums"
+                  style={{color: MODULATION_COLORS[s]}}
+                >
+                  {formatBerValue(stats.ber)} ({formatBerPercent(stats.percent)})
+                </span>
+              </span>
+            );
+          })}
         </div>
       )}
 
@@ -197,7 +222,7 @@ export function BerChart({points, bitsPerPoint}: BerChartProps) {
           viewBox={`0 0 ${CHART_W} ${CHART_H}`}
           className="h-auto w-full min-w-[480px]"
           role="img"
-          aria-label="Simulated BER versus SNR graph comparing BPSK and QPSK"
+          aria-label="Simulated BER versus SNR graph comparing BPSK, QPSK, 8-PSK, and 16-QAM"
           onMouseLeave={() => setHoveredSnr(null)}
         >
           {/* Horizontal grid lines & Y tick labels */}
@@ -263,36 +288,29 @@ export function BerChart({points, bitsPerPoint}: BerChartProps) {
             />
           ))}
 
-          {/* Connected curves */}
-          {bpskPath && (
-            <path
-              d={bpskPath}
-              fill="none"
-              stroke="#1d4ed8"
-              strokeWidth="2.5"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          )}
-          {qpskPath && (
-            <path
-              d={qpskPath}
-              fill="none"
-              stroke="#0f766e"
-              strokeWidth="2.5"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          )}
+          {/* Connected curves for all 4 schemes */}
+          {MODULATION_SCHEMES.map((s) => {
+            const path = buildPath(s);
+            if (!path) {
+              return null;
+            }
+            return (
+              <path
+                key={`curve-${s}`}
+                d={path}
+                fill="none"
+                stroke={MODULATION_COLORS[s]}
+                strokeWidth="2.25"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            );
+          })}
 
           {/* Interactive Data Markers */}
           {points.map((pt) => {
             const x = geometry.toX(pt.snrDb);
-            const yBpsk = geometry.toY(pt.bpskBer);
-            const yQpsk = geometry.toY(pt.qpskBer);
             const isHovered = hoveredSnr === pt.snrDb;
-            const bpskZero = scaleMode === 'log' && pt.bpskBer === 0;
-            const qpskZero = scaleMode === 'log' && pt.qpskBer === 0;
 
             return (
               <g
@@ -311,43 +329,33 @@ export function BerChart({points, bitsPerPoint}: BerChartProps) {
                   fill="transparent"
                 />
 
-                {/* BPSK marker (hollow diamond if BER=0 on log track) */}
-                {bpskZero ? (
-                  <polygon
-                    points={`${x},${yBpsk - 5} ${x + 5},${yBpsk} ${x},${yBpsk + 5} ${x - 5},${yBpsk}`}
-                    fill="#ffffff"
-                    stroke="#1d4ed8"
-                    strokeWidth={isHovered ? 2.5 : 1.75}
-                  />
-                ) : (
-                  <circle
-                    cx={x}
-                    cy={yBpsk}
-                    r={isHovered ? 5.5 : 3.75}
-                    fill={isHovered ? '#1d4ed8' : '#ffffff'}
-                    stroke="#1d4ed8"
-                    strokeWidth={isHovered ? 2.5 : 2}
-                  />
-                )}
+                {MODULATION_SCHEMES.map((s, idx) => {
+                  const ber = getSchemeBer(pt, s).ber;
+                  const y = geometry.toY(ber);
+                  const isZero = scaleMode === 'log' && ber === 0;
+                  const color = MODULATION_COLORS[s];
+                  const zeroOffset = isZero ? (idx - 1.5) * 4 : 0;
 
-                {/* QPSK marker */}
-                {qpskZero ? (
-                  <polygon
-                    points={`${x},${yQpsk - 5} ${x + 5},${yQpsk} ${x},${yQpsk + 5} ${x - 5},${yQpsk}`}
-                    fill="#ffffff"
-                    stroke="#0f766e"
-                    strokeWidth={isHovered ? 2.5 : 1.75}
-                  />
-                ) : (
-                  <circle
-                    cx={x}
-                    cy={yQpsk}
-                    r={isHovered ? 5.5 : 3.75}
-                    fill={isHovered ? '#0f766e' : '#ffffff'}
-                    stroke="#0f766e"
-                    strokeWidth={isHovered ? 2.5 : 2}
-                  />
-                )}
+                  return isZero ? (
+                    <polygon
+                      key={`mk-${s}-${pt.snrDb}`}
+                      points={`${x + zeroOffset},${y - 4.5} ${x + zeroOffset + 4.5},${y} ${x + zeroOffset},${y + 4.5} ${x + zeroOffset - 4.5},${y}`}
+                      fill="#ffffff"
+                      stroke={color}
+                      strokeWidth={isHovered ? 2.2 : 1.6}
+                    />
+                  ) : (
+                    <circle
+                      key={`mk-${s}-${pt.snrDb}`}
+                      cx={x}
+                      cy={y}
+                      r={isHovered ? 5 : 3.4}
+                      fill={isHovered ? color : '#ffffff'}
+                      stroke={color}
+                      strokeWidth={isHovered ? 2.2 : 1.9}
+                    />
+                  );
+                })}
               </g>
             );
           })}

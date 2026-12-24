@@ -1,11 +1,15 @@
 import {useState} from 'react';
 import {AlertTriangle, Check, Play, RefreshCw, Shuffle} from 'lucide-react';
+import {
+  MODULATION_COLORS,
+  MODULATION_SCHEMES,
+} from '../../data/communicationConcepts';
 import type {
   AwgnChannelSummary,
   ModulationScheme,
   ReceiverSummary,
 } from '../../types/simulator';
-import {formatSigned} from '../../utils/modulation';
+import {formatSigned, getSchemeBitsPerSymbol} from '../../utils/modulation';
 import {DecisionConstellation} from '../receiver/DecisionConstellation';
 
 interface ReceiverSectionProps {
@@ -66,11 +70,11 @@ export function ReceiverSection({
 
         {/* Modulation switcher */}
         <div
-          className="inline-flex items-center rounded-lg border border-line bg-surface p-1"
+          className="inline-flex flex-wrap items-center rounded-lg border border-line bg-surface p-1"
           role="group"
           aria-label="Select modulation scheme for receiver"
         >
-          {(['BPSK', 'QPSK'] as ModulationScheme[]).map((scheme) => (
+          {MODULATION_SCHEMES.map((scheme) => (
             <button
               key={scheme}
               type="button"
@@ -80,9 +84,14 @@ export function ReceiverSection({
               }}
               className={`rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 modulation === scheme
-                  ? 'bg-accent text-white'
+                  ? 'text-white'
                   : 'text-ink-muted hover:text-ink'
               }`}
+              style={
+                modulation === scheme
+                  ? {backgroundColor: MODULATION_COLORS[scheme]}
+                  : undefined
+              }
             >
               {scheme}
             </button>
@@ -213,22 +222,33 @@ export function ReceiverSection({
           <span className="font-medium text-ink">
             {modulation} Decision Rule:
           </span>
-          {modulation === 'BPSK' ? (
+          {modulation === 'BPSK' && (
             <span className="font-mono text-ink-muted">
               rI ≥ 0 → Bit 0 &nbsp;·&nbsp; rI &lt; 0 → Bit 1
             </span>
-          ) : (
+          )}
+          {modulation === 'QPSK' && (
             <span className="font-mono text-ink-muted">
               (+I, +Q) → 00 &nbsp;·&nbsp; (-I, +Q) → 01 &nbsp;·&nbsp; (-I, -Q) →
               11 &nbsp;·&nbsp; (+I, -Q) → 10
             </span>
           )}
+          {modulation === '8-PSK' && (
+            <span className="font-mono text-ink-muted">
+              Nearest constellation point (min Euclidean distance across 8 Gray-coded 45° sectors)
+            </span>
+          )}
+          {modulation === '16-QAM' && (
+            <span className="font-mono text-ink-muted">
+              Nearest constellation point (min Euclidean distance · ±2/√10 &amp; 0 I/Q thresholds)
+            </span>
+          )}
         </div>
         {modulation === 'BPSK' && (
           <p className="mt-2 text-xs text-ink-subtle">
-            Zero-threshold decision rule aligned with the Stage 2 BPSK
-            modulator (Bit 0 → +1, Bit 1 → −1) so BER calculations accurately
-            measure AWGN channel errors.
+            Zero-threshold decision rule aligned with the BPSK modulator (Bit 0
+            → +1, Bit 1 → −1) so BER calculations accurately measure AWGN
+            channel errors.
           </p>
         )}
       </section>
@@ -342,10 +362,16 @@ export function ReceiverSection({
                     Recovered bitstring:
                   </span>
                   <code className="break-all font-mono text-sm font-semibold text-ink">
-                    {receiverResult.scheme === 'QPSK'
+                    {receiverResult.scheme !== 'BPSK'
                       ? receiverResult.recoveredBits
                           .join('')
-                          .replace(/(.{2})/g, '$1 ')
+                          .replace(
+                            new RegExp(
+                              `(.{${getSchemeBitsPerSymbol(receiverResult.scheme)}})`,
+                              'g',
+                            ),
+                            '$1 ',
+                          )
                           .trim()
                       : receiverResult.recoveredBits.join(' ')}
                   </code>

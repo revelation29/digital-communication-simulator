@@ -1,5 +1,9 @@
 import {useState} from 'react';
 import {RefreshCw, Shuffle} from 'lucide-react';
+import {
+  MODULATION_COLORS,
+  MODULATION_SCHEMES,
+} from '../../data/communicationConcepts';
 import type {
   AwgnChannelSummary,
   ModulationScheme,
@@ -20,7 +24,7 @@ interface ChannelSectionProps {
 }
 
 const SNR_PRESETS = [-2, 0, 4, 8, 12, 18];
-const BATCH_OPTIONS = [16, 32, 64];
+const BATCH_OPTIONS = [12, 24, 48, 72];
 
 export function ChannelSection({
   modulation,
@@ -65,11 +69,11 @@ export function ChannelSection({
 
         {/* Quick modulation switcher */}
         <div
-          className="inline-flex items-center rounded-lg border border-line bg-surface p-1"
+          className="inline-flex flex-wrap items-center rounded-lg border border-line bg-surface p-1"
           role="group"
           aria-label="Select modulation scheme for AWGN channel"
         >
-          {(['BPSK', 'QPSK'] as ModulationScheme[]).map((scheme) => (
+          {MODULATION_SCHEMES.map((scheme) => (
             <button
               key={scheme}
               type="button"
@@ -79,9 +83,14 @@ export function ChannelSection({
               }}
               className={`rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 modulation === scheme
-                  ? 'bg-accent text-white'
+                  ? 'text-white'
                   : 'text-ink-muted hover:text-ink'
               }`}
+              style={
+                modulation === scheme
+                  ? {backgroundColor: MODULATION_COLORS[scheme]}
+                  : undefined
+              }
             >
               {scheme}
             </button>
@@ -332,7 +341,7 @@ export function ChannelSection({
                   <tr className="border-b border-line text-xs font-medium text-ink-subtle">
                     <th className="py-2.5 pr-3">#</th>
                     <th className="py-2.5 pr-3">
-                      {modulation === 'QPSK' ? 'Bit Pair' : 'Bit'}
+                      {modulation === 'BPSK' ? 'Bit' : 'Bits'}
                     </th>
                     <th className="py-2.5 pr-4 text-right">
                       Transmitted s (I, Q)
@@ -421,8 +430,8 @@ export function ChannelSection({
               </div>
             </div>
             <p className="mt-4 border-t border-line pt-3 text-xs text-ink-subtle">
-              Receiver demodulation, hard decision detection, and BER/SER
-              evaluation remain intentionally deferred to later steps.
+              Unit symbol energy (Es = 1) applies uniformly across BPSK, QPSK,
+              8-PSK, and 16-QAM so SNR maps identically to noise variance.
             </p>
           </section>
         </>

@@ -1,3 +1,4 @@
+import {MODULATION_SPECS} from '../data/communicationConcepts';
 import type {
   AwgnSymbolSample,
   DemodulatedSymbol,
@@ -46,8 +47,40 @@ export function demodulateQpskValue(
 }
 
 /**
- * Demodulates actual noisy received symbols from the AWGN channel output.
- * Does NOT calculate BER (reserved for Step 8).
+ * Nearest-constellation-point (minimum Euclidean distance) detector
+ * for higher-order modulations (8-PSK and 16-QAM).
+ */
+export function demodulateNearestPoint(
+  rxI: number,
+  rxQ: number,
+  scheme: '8-PSK' | '16-QAM',
+): {bits: string; region: string} {
+  const points = MODULATION_SPECS[scheme].constellationPoints;
+  let best = points[0];
+  let bestDistSq = Number.POSITIVE_INFINITY;
+
+  for (const pt of points) {
+    const di = rxI - pt.i;
+    const dq = rxQ - pt.q;
+    const distSq = di * di + dq * dq;
+    if (distSq < bestDistSq) {
+      bestDistSq = distSq;
+      best = pt;
+    }
+  }
+
+  return {
+    bits: best.bits,
+    region:
+      scheme === '8-PSK'
+        ? `Nearest ${best.phase}`
+        : `Nearest ${best.bits}`,
+  };
+}
+
+/**
+ * Demodulates actual noisy received symbols from the AWGN channel output
+ * across BPSK, QPSK, 8-PSK, and 16-QAM.
  */
 export function demodulateReceivedSamples(
   samples: AwgnSymbolSample[],
@@ -60,9 +93,11 @@ export function demodulateReceivedSamples(
 
   for (const sample of samples) {
     const decision =
-      scheme === 'QPSK'
-        ? demodulateQpskValue(sample.rxI, sample.rxQ)
-        : demodulateBpskValue(sample.rxI);
+      scheme === 'BPSK'
+        ? demodulateBpskValue(sample.rxI)
+        : scheme === 'QPSK'
+          ? demodulateQpskValue(sample.rxI, sample.rxQ)
+          : demodulateNearestPoint(sample.rxI, sample.rxQ, scheme);
 
     const txChars = sample.bits.split('').map((ch) => (ch === '1' ? 1 : 0));
     const rxChars = decision.bits.split('').map((ch) => (ch === '1' ? 1 : 0));

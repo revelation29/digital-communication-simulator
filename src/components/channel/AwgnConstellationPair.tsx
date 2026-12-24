@@ -22,6 +22,34 @@ const STATE_COLORS: Record<ModulationScheme, Record<string, string>> = {
     '11': '#b45309',
     '10': '#be123c',
   },
+  '8-PSK': {
+    '000': '#1d4ed8',
+    '001': '#0f766e',
+    '011': '#15803d',
+    '010': '#ca8a04',
+    '110': '#b45309',
+    '111': '#be123c',
+    '101': '#7e22ce',
+    '100': '#0369a1',
+  },
+  '16-QAM': {
+    '0000': '#be123c',
+    '0100': '#e11d48',
+    '1100': '#9333ea',
+    '1000': '#7e22ce',
+    '0001': '#b45309',
+    '0101': '#d97706',
+    '1101': '#0284c7',
+    '1001': '#0369a1',
+    '0011': '#0f766e',
+    '0111': '#14b8a6',
+    '1111': '#1d4ed8',
+    '1011': '#2563eb',
+    '0010': '#15803d',
+    '0110': '#16a34a',
+    '1110': '#4f46e5',
+    '1010': '#4338ca',
+  },
 };
 
 const SIZE = 320;
@@ -233,49 +261,74 @@ export function AwgnConstellationPair({
                 const color = colorMap[pt.bits] ?? '#1d4ed8';
                 const count = stateCounts[pt.bits] ?? 0;
                 const isSelected = highlightedSample?.bits === pt.bits;
-                const labelX =
-                  scheme === 'BPSK' ? cx : pt.i > 0 ? cx + 12 : cx - 12;
-                const labelY =
-                  scheme === 'BPSK' ? cy - 16 : pt.q > 0 ? cy - 12 : cy + 20;
-                const anchor =
-                  scheme === 'BPSK' ? 'middle' : pt.i > 0 ? 'start' : 'end';
+                const isQam = scheme === '16-QAM';
+                const isPsk8 = scheme === '8-PSK';
+
+                let labelX = cx;
+                let labelY = cy;
+                let anchor: 'start' | 'middle' | 'end' = 'middle';
+
+                if (scheme === 'BPSK') {
+                  labelX = cx;
+                  labelY = cy - 16;
+                } else if (scheme === 'QPSK') {
+                  labelX = pt.i > 0 ? cx + 12 : cx - 12;
+                  labelY = pt.q > 0 ? cy - 12 : cy + 20;
+                  anchor = pt.i > 0 ? 'start' : 'end';
+                } else if (isPsk8) {
+                  labelX = cx + pt.i * 18;
+                  labelY = cy - pt.q * 18 + 3;
+                  anchor =
+                    Math.abs(pt.i) < 0.2 ? 'middle' : pt.i > 0 ? 'start' : 'end';
+                  if (Math.abs(pt.q) < 0.2) {
+                    labelY = cy - 11;
+                  }
+                } else {
+                  labelX = cx;
+                  labelY = cy - 9;
+                }
 
                 return (
                   <g
                     key={pt.bits}
                     opacity={
-                      highlightedSample && !isSelected ? 0.35 : 1
+                      highlightedSample && !isSelected ? 0.3 : 1
                     }
                   >
                     <circle
                       cx={cx}
                       cy={cy}
-                      r={isSelected ? 11 : 7}
+                      r={isSelected ? (isQam ? 8 : 11) : isQam ? 5.5 : 7}
                       fill={color}
-                      fillOpacity={isSelected ? 0.2 : 0.12}
+                      fillOpacity={isSelected ? 0.22 : 0.12}
                     />
                     <circle
                       cx={cx}
                       cy={cy}
-                      r={isSelected ? 7.5 : 6}
+                      r={isSelected ? (isQam ? 5.5 : 7.5) : isQam ? 4.2 : 6}
                       fill="#ffffff"
                       stroke={color}
-                      strokeWidth="2.5"
+                      strokeWidth={isQam ? 2 : 2.5}
                     />
-                    <circle cx={cx} cy={cy} r="2.5" fill={color} />
+                    <circle cx={cx} cy={cy} r={isQam ? 1.8 : 2.5} fill={color} />
                     <text
                       x={labelX}
                       y={labelY}
-                      fontSize="11"
+                      fontSize={isQam ? '8.5' : isPsk8 ? '9.5' : '11'}
                       fontFamily="IBM Plex Mono, monospace"
                       fontWeight="600"
                       fill="#0f172a"
                       textAnchor={anchor}
                     >
-                      {pt.bits}{' '}
-                      <tspan fill="#64748b" fontWeight="400">
-                        (×{count})
-                      </tspan>
+                      {pt.bits}
+                      {!isQam && !isPsk8 && (
+                        <>
+                          {' '}
+                          <tspan fill="#64748b" fontWeight="400">
+                            (×{count})
+                          </tspan>
+                        </>
+                      )}
                     </text>
                   </g>
                 );
@@ -284,8 +337,9 @@ export function AwgnConstellationPair({
           </div>
 
           <p className="mt-3 text-xs text-ink-subtle">
-            All transmitted symbols lie exactly on the unit circle (Es = 1)
-            before channel noise is introduced.
+            {scheme === '16-QAM'
+              ? 'All 16 Gray-coded symbols are scaled by 1/√10 so average energy Es = 1 before noise is added.'
+              : 'All transmitted symbols lie exactly on the unit circle (Es = 1) before channel noise is introduced.'}
           </p>
         </figure>
 
@@ -414,18 +468,24 @@ export function AwgnConstellationPair({
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-subtle">
-            <div className="flex flex-wrap items-center gap-3">
-              {spec.constellationPoints.map((pt) => (
-                <span key={`lg-${pt.bits}`} className="inline-flex items-center gap-1.5">
-                  <span
-                    className="inline-block h-2.5 w-2.5 rounded-full"
-                    style={{backgroundColor: colorMap[pt.bits]}}
-                    aria-hidden="true"
-                  />
-                  <span className="font-mono text-ink-muted">{pt.bits}</span>
-                </span>
-              ))}
-            </div>
+            {scheme === '16-QAM' ? (
+              <span className="text-ink-muted">
+                16 states colored by I/Q symbol · hover any point or table row to isolate
+              </span>
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {spec.constellationPoints.map((pt) => (
+                  <span key={`lg-${pt.bits}`} className="inline-flex items-center gap-1.5">
+                    <span
+                      className="inline-block h-2.5 w-2.5 rounded-full"
+                      style={{backgroundColor: colorMap[pt.bits]}}
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono text-ink-muted">{pt.bits}</span>
+                  </span>
+                ))}
+              </div>
+            )}
             {clippedCount > 0 && (
               <span className="font-mono tabular-nums text-amber-700">
                 {clippedCount} clamped at ±2.0

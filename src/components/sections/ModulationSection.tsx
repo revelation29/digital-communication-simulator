@@ -1,5 +1,9 @@
 import {ArrowRight, Check} from 'lucide-react';
-import {MODULATION_SPECS} from '../../data/communicationConcepts';
+import {
+  MODULATION_COLORS,
+  MODULATION_SCHEMES,
+  MODULATION_SPECS,
+} from '../../data/communicationConcepts';
 import type {
   ModulationScheme,
   ModulationSummary,
@@ -41,7 +45,6 @@ export function ModulationSection({
   onReset,
   onNavigate,
 }: ModulationSectionProps) {
-  const schemes: ModulationScheme[] = ['BPSK', 'QPSK'];
   const activeSpec = MODULATION_SPECS[modulation];
 
   return (
@@ -53,8 +56,8 @@ export function ModulationSection({
             Modulation Scheme Selection
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-muted">
-            Select either BPSK or QPSK to update the active mapping rules,
-            constellation geometry, and real-time symbol modulator below.
+            Select BPSK, QPSK, 8-PSK, or 16-QAM to update the active mapping
+            rules, constellation geometry, and real-time symbol modulator below.
           </p>
         </div>
 
@@ -68,16 +71,17 @@ export function ModulationSection({
         </button>
       </div>
 
-      {/* BPSK & QPSK Selection Cards */}
+      {/* BPSK, QPSK, 8-PSK & 16-QAM Selection Cards */}
       <section
-        className="grid gap-6 lg:grid-cols-2"
+        className="grid gap-6 md:grid-cols-2"
         role="radiogroup"
         aria-label="Digital modulation scheme"
       >
-        {schemes.map((scheme) => {
+        {MODULATION_SCHEMES.map((scheme) => {
           const spec = MODULATION_SPECS[scheme];
           const isSelected = modulation === scheme;
-          const bwFactor = scheme === 'BPSK' ? 1 + rollOff : (1 + rollOff) / 2;
+          const bwFactor = (1 + rollOff) / spec.bitsPerSymbol;
+          const schemeColor = MODULATION_COLORS[scheme];
 
           return (
             <button
@@ -87,10 +91,13 @@ export function ModulationSection({
               aria-checked={isSelected}
               onClick={() => onSelectModulation(scheme)}
               className={`group flex flex-col rounded-xl border bg-surface p-6 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                isSelected
-                  ? 'border-accent ring-1 ring-accent'
-                  : 'border-line hover:border-slate-300'
+                isSelected ? 'ring-1' : 'border-line hover:border-slate-300'
               }`}
+              style={
+                isSelected
+                  ? {borderColor: schemeColor, boxShadow: `0 0 0 1px ${schemeColor}`}
+                  : undefined
+              }
             >
               {/* Card Title Row */}
               <div className="flex w-full items-start justify-between gap-4">
@@ -104,9 +111,8 @@ export function ModulationSection({
                 </div>
 
                 <span
-                  className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 ${
-                    isSelected ? 'text-accent' : 'text-ink-subtle'
-                  }`}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0"
+                  style={isSelected ? {color: schemeColor} : {color: '#64748b'}}
                 >
                   {isSelected && <Check className="h-4 w-4" />}
                   {isSelected ? 'Selected' : 'Select scheme'}
@@ -180,13 +186,15 @@ export function ModulationSection({
               {activeSpec.shortName} Symbol Mapping Table
             </h2>
             <span className="text-xs text-ink-subtle">
-              {modulation === 'QPSK'
-                ? 'Gray-coded · Normalized energy'
-                : 'Antipodal · Unit energy'}
+              {modulation === 'BPSK'
+                ? 'Antipodal · Unit energy (Es = 1)'
+                : modulation === '16-QAM'
+                  ? 'Gray-coded I/Q · Scaled by 1/√10 (Es = 1)'
+                  : 'Gray-coded · Normalized unit circle (Es = 1)'}
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="max-h-[420px] overflow-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-xs font-medium text-ink-subtle">

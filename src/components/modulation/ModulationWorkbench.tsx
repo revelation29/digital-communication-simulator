@@ -1,6 +1,9 @@
 import {useState} from 'react';
 import {Play, RotateCcw, Shuffle} from 'lucide-react';
-import {MODULATION_SPECS} from '../../data/communicationConcepts';
+import {
+  MODULATION_COLORS,
+  MODULATION_SPECS,
+} from '../../data/communicationConcepts';
 import type {ModulationScheme, ModulationSummary} from '../../types/simulator';
 import {formatSigned} from '../../utils/modulation';
 import {ConstellationDiagram} from '../common/ConstellationDiagram';
@@ -19,7 +22,8 @@ interface ModulationWorkbenchProps {
   onReset: () => void;
 }
 
-const BIT_LENGTH_OPTIONS = [8, 12, 16, 20, 24, 32];
+// Multiples of 12 divide cleanly by k = 1 (BPSK), 2 (QPSK), 3 (8-PSK), and 4 (16-QAM)
+const BIT_LENGTH_OPTIONS = [12, 24, 36, 48];
 
 export function ModulationWorkbench({
   modulation,
@@ -36,11 +40,23 @@ export function ModulationWorkbench({
 }: ModulationWorkbenchProps) {
   const [highlightedBits, setHighlightedBits] = useState<string | null>(null);
   const spec = MODULATION_SPECS[modulation];
+  const k = spec.bitsPerSymbol;
+  const isMultiBit = k > 1;
+  const schemeColor = MODULATION_COLORS[modulation];
 
   const hasBits = bits.length > 0;
   const hasSymbols = Boolean(result && result.symbols.length > 0);
   const displayBitCount = hasBits ? bits.length : 0;
   const displaySymbolCount = result ? result.symbolCount : 0;
+  const incompleteBits = bits.length % k;
+  const completeGroupCount = Math.floor(bits.length / k);
+
+  const groupedBitstring = isMultiBit
+    ? bits
+        .join('')
+        .replace(new RegExp(`(.{${k}})`, 'g'), '$1 ')
+        .trim()
+    : bits.join(' ');
 
   return (
     <section
@@ -57,8 +73,8 @@ export function ModulationWorkbench({
             <p className="mt-1 text-sm text-ink-muted">
               Generate random binary bits, toggle individual bits if desired,
               and compute actual {spec.shortName} baseband symbols.
-              {modulation === 'QPSK'
-                ? ' Bit count is kept even for 2-bit symbol grouping.'
+              {isMultiBit
+                ? ` Bit count is aligned to multiples of ${k} for complete ${k}-bit symbol groups.`
                 : ''}
             </p>
           </div>
@@ -148,18 +164,25 @@ export function ModulationWorkbench({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-line bg-surface p-5">
           <p className="text-xs font-medium text-ink-subtle">Modulation Type</p>
-          <p className="mt-1.5 font-mono text-2xl font-semibold text-ink">
+          <p
+            className="mt-1.5 font-mono text-2xl font-semibold"
+            style={{color: schemeColor}}
+          >
             {modulation}
           </p>
           <p className="mt-1 text-xs text-ink-muted">
-            {modulation === 'QPSK' ? 'Gray-coded normalized' : 'Antipodal BPSK'}
+            {modulation === 'BPSK'
+              ? 'Antipodal BPSK'
+              : modulation === '16-QAM'
+                ? 'Gray 4×4 QAM (Es = 1)'
+                : `Gray-coded ${modulation} (Es = 1)`}
           </p>
         </div>
 
         <div className="rounded-xl border border-line bg-surface p-5">
           <p className="text-xs font-medium text-ink-subtle">Bits per Symbol</p>
           <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">
-            {spec.bitsPerSymbol}
+            {k}
           </p>
           <p className="mt-1 text-xs text-ink-muted">
             {spec.symbolRateFactor}
@@ -172,7 +195,11 @@ export function ModulationWorkbench({
             {displayBitCount}
           </p>
           <p className="mt-1 text-xs text-ink-muted">
-            {modulation === 'QPSK' ? 'Even length enforced' : 'Unpaired bits'}
+            {isMultiBit
+              ? incompleteBits === 0
+                ? `Divisible by ${k}`
+                : `${incompleteBits} trailing bit(s) pending pad`
+              : 'Unpaired bits'}
           </p>
         </div>
 
@@ -193,7 +220,7 @@ export function ModulationWorkbench({
         </div>
       </div>
 
-      {/* Generated Binary Sequence (+ Binary Pairs for QPSK) */}
+      {/* Generated Binary Sequence (+ Symbol Groups for Multi-Bit Schemes) */}
       <div className="rounded-xl border border-line bg-surface p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="font-display text-base font-semibold text-ink">
@@ -219,14 +246,18 @@ export function ModulationWorkbench({
         ) : (
           <div className="mt-4 space-y-5">
             {/* Individual interactive bits */}
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Binary bit sequence">
+            <div
+              className="flex flex-wrap gap-1.5"
+              role="group"
+              aria-label="Binary bit sequence"
+            >
               {bits.map((bit, idx) => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => onToggleBit(idx)}
                   title={`Bit ${idx + 1}: ${bit} (click to flip)`}
-                  className={`flex h-9 w-9 items-center justify-center rounded-md border font-mono text-sm font-semibold tabular-nums transition-colors ${
+                  className={`flex h-8 w-8 items-center justify-center rounded-md border font-mono text-xs font-semibold tabular-nums transition-colors ${
                     bit === 1
                       ? 'border-accent/40 bg-accent-soft text-accent hover:border-accent'
                       : 'border-line bg-canvas text-ink hover:border-slate-400'
@@ -241,54 +272,56 @@ export function ModulationWorkbench({
             <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-xs text-ink-subtle">
               <span>Bitstring:</span>
               <code className="break-all font-mono text-xs text-ink">
-                {modulation === 'QPSK'
-                  ? bits
-                      .join('')
-                      .replace(/(.{2})/g, '$1 ')
-                      .trim()
-                  : bits.join(' ')}
+                {groupedBitstring}
               </code>
             </div>
 
-            {/* Explicit QPSK Binary Pairs Row */}
-            {modulation === 'QPSK' && (
+            {/* Explicit Symbol Bit Groups for QPSK / 8-PSK / 16-QAM */}
+            {isMultiBit && (
               <div className="border-t border-line pt-4">
                 <div className="mb-2.5 flex items-baseline justify-between gap-2">
                   <h4 className="font-display text-sm font-semibold text-ink">
-                    Grouped Binary Pairs (2 bits / symbol)
+                    Grouped Symbol Bits ({k} bits / symbol)
                   </h4>
                   <span className="font-mono text-xs tabular-nums text-ink-subtle">
-                    {Math.floor(bits.length / 2)} pairs
+                    {completeGroupCount} groups
+                    {incompleteBits > 0 ? ` · ${incompleteBits} incomplete` : ''}
                   </span>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  {Array.from(
-                    {length: Math.floor(bits.length / 2)},
-                    (_, pairIndex) => {
-                      const pair = `${bits[pairIndex * 2]}${bits[pairIndex * 2 + 1]}`;
-                      const isActive = highlightedBits === pair;
-                      return (
-                        <button
-                          key={pairIndex}
-                          type="button"
-                          onClick={() =>
-                            setHighlightedBits(isActive ? null : pair)
-                          }
-                          className={`flex items-baseline gap-1.5 rounded-md border px-2.5 py-1.5 font-mono text-xs tabular-nums transition-colors ${
-                            isActive
-                              ? 'border-qpsk bg-qpsk-soft text-qpsk'
-                              : 'border-line bg-surface text-ink hover:border-slate-300'
-                          }`}
-                        >
-                          <span className="text-[11px] text-ink-subtle">
-                            #{pairIndex + 1}
-                          </span>
-                          <span className="text-sm font-semibold">{pair}</span>
-                        </button>
-                      );
-                    },
-                  )}
+                  {Array.from({length: completeGroupCount}, (_, groupIndex) => {
+                    const group = bits
+                      .slice(groupIndex * k, groupIndex * k + k)
+                      .join('');
+                    const isActive = highlightedBits === group;
+                    return (
+                      <button
+                        key={groupIndex}
+                        type="button"
+                        onClick={() =>
+                          setHighlightedBits(isActive ? null : group)
+                        }
+                        className="flex items-baseline gap-1.5 rounded-md border px-2.5 py-1.5 font-mono text-xs tabular-nums transition-colors"
+                        style={
+                          isActive
+                            ? {
+                                borderColor: schemeColor,
+                                backgroundColor: `${schemeColor}14`,
+                                color: schemeColor,
+                              }
+                            : undefined
+                        }
+                      >
+                        <span className="text-[11px] text-ink-subtle">
+                          #{groupIndex + 1}
+                        </span>
+                        <span className="text-sm font-semibold text-ink">
+                          {group}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -326,14 +359,14 @@ export function ModulationWorkbench({
                   <tr className="border-b border-line text-xs font-medium text-ink-subtle">
                     <th className="py-2.5 pr-3">Symbol #</th>
                     <th className="py-2.5 pr-3">
-                      {modulation === 'QPSK' ? 'Bit Pair' : 'Bit'}
+                      {isMultiBit ? `Bits (${k})` : 'Bit'}
                     </th>
                     <th className="py-2.5 pr-3 text-right">I</th>
-                    {modulation === 'QPSK' && (
+                    {isMultiBit && (
                       <th className="py-2.5 pr-3 text-right">Q</th>
                     )}
                     <th className="py-2.5 pr-3 text-right">
-                      {modulation === 'QPSK' ? 'Complex Symbol' : 'Value'}
+                      {isMultiBit ? 'Complex Symbol' : 'Value'}
                     </th>
                     <th className="py-2.5 text-right">Phase</th>
                   </tr>
@@ -349,34 +382,33 @@ export function ModulationWorkbench({
                         onClick={() =>
                           setHighlightedBits(isHighlighted ? null : sym.bits)
                         }
-                        className={`cursor-pointer transition-colors ${
+                        className="cursor-pointer transition-colors hover:bg-canvas/70"
+                        style={
                           isHighlighted
-                            ? modulation === 'QPSK'
-                              ? 'bg-qpsk-soft'
-                              : 'bg-accent-soft'
-                            : 'hover:bg-canvas/70'
-                        }`}
+                            ? {backgroundColor: `${schemeColor}14`}
+                            : undefined
+                        }
                       >
                         <td className="py-2 pr-3 text-xs text-ink-subtle">
                           S{sym.index}
                         </td>
                         <td className="py-2 pr-3 font-semibold">{sym.bits}</td>
                         <td className="py-2 pr-3 text-right">
-                          {modulation === 'QPSK'
+                          {isMultiBit
                             ? formatSigned(sym.i, 3)
                             : sym.i > 0
                               ? '+1'
                               : '-1'}
                         </td>
-                        {modulation === 'QPSK' && (
+                        {isMultiBit && (
                           <td className="py-2 pr-3 text-right">
                             {formatSigned(sym.q, 3)}
                           </td>
                         )}
                         <td className="py-2 pr-3 text-right">
-                          {modulation === 'QPSK' ? (
+                          {isMultiBit ? (
                             <span className="whitespace-nowrap">
-                              <span className="text-xs text-ink-subtle mr-1.5">
+                              <span className="mr-1.5 text-xs text-ink-subtle">
                                 {sym.exactLabel}
                               </span>
                               <span>{sym.complexLabel}</span>
@@ -425,7 +457,7 @@ export function ModulationWorkbench({
           </div>
 
           {/* State Distribution Summary */}
-          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line pt-4 text-xs">
+          <dl className="mt-4 grid max-h-56 grid-cols-2 gap-x-3 gap-y-1.5 overflow-y-auto border-t border-line pt-4 text-xs">
             {spec.constellationPoints.map((pt) => {
               const count = result?.symbolCounts[pt.bits] ?? 0;
               const pct =
@@ -441,13 +473,15 @@ export function ModulationWorkbench({
                   onClick={() =>
                     setHighlightedBits(isHighlighted ? null : pt.bits)
                   }
-                  className={`flex items-center justify-between rounded-md px-2 py-1.5 text-left transition-colors ${
+                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-left transition-colors hover:bg-canvas"
+                  style={
                     isHighlighted
-                      ? modulation === 'QPSK'
-                        ? 'bg-qpsk-soft text-qpsk'
-                        : 'bg-accent-soft text-accent'
-                      : 'hover:bg-canvas'
-                  }`}
+                      ? {
+                          backgroundColor: `${schemeColor}14`,
+                          color: schemeColor,
+                        }
+                      : undefined
+                  }
                 >
                   <dt className="font-mono font-semibold text-ink">
                     {pt.bits}

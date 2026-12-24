@@ -10,6 +10,7 @@ import {
 import type {ComponentType} from 'react';
 import {NAVIGATION_ITEMS} from '../../data/communicationConcepts';
 import type {ModulationScheme, SectionId} from '../../types/simulator';
+import {getBitsPerSymbol} from '../../utils/pulseShaping';
 
 interface SidebarProps {
   activeSection: SectionId;
@@ -154,10 +155,7 @@ export function Sidebar({
             <div className="flex items-center justify-between">
               <dt className="text-ink-subtle">Norm. Passband</dt>
               <dd className="font-mono font-medium tabular-nums text-ink">
-                {(modulation === 'BPSK' ? 1 + rollOff : (1 + rollOff) / 2).toFixed(
-                  2,
-                )}{' '}
-                Rb
+                {((1 + rollOff) / getBitsPerSymbol(modulation)).toFixed(2)} Rb
               </dd>
             </div>
           </dl>
