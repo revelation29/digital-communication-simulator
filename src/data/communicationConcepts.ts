@@ -39,8 +39,8 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   {
     id: 'performance',
     label: 'Performance Analysis',
-    stageNote: 'Planned',
-    available: false,
+    stageNote: 'Interactive',
+    available: true,
   },
 ];
 

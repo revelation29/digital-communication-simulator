@@ -215,7 +215,7 @@ export function ReceiverSection({
           </span>
           {modulation === 'BPSK' ? (
             <span className="font-mono text-ink-muted">
-              rI ≥ 0 → Bit 1 &nbsp;·&nbsp; rI &lt; 0 → Bit 0
+              rI ≥ 0 → Bit 0 &nbsp;·&nbsp; rI &lt; 0 → Bit 1
             </span>
           ) : (
             <span className="font-mono text-ink-muted">
@@ -226,10 +226,9 @@ export function ReceiverSection({
         </div>
         {modulation === 'BPSK' && (
           <p className="mt-2 text-xs text-ink-subtle">
-            Polarity note: Stage 2 BPSK modulation maps Bit 0 → +1 and Bit 1 →
-            −1, whereas this zero-threshold receiver rule maps rI ≥ 0 → Bit 1 and
-            rI &lt; 0 → Bit 0. As a result, clean antipodal symbols invert bit
-            polarity until transmitter/receiver conventions match.
+            Zero-threshold decision rule aligned with the Stage 2 BPSK
+            modulator (Bit 0 → +1, Bit 1 → −1) so BER calculations accurately
+            measure AWGN channel errors.
           </p>
         )}
       </section>
@@ -405,7 +404,7 @@ export function ReceiverSection({
                 <p className="mt-4 border-t border-line pt-3 text-xs text-ink-subtle">
                   {differingPositions.length === 0
                     ? 'All recovered bit positions match the transmitted sequence.'
-                    : `Differing bit positions: ${differingPositions.join(', ')}. BER calculation will be added in Step 8.`}
+                    : `Differing bit positions: ${differingPositions.join(', ')}. View full BER metrics in Performance Analysis.`}
                 </p>
               </section>
 

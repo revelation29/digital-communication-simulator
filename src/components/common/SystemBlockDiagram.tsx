@@ -47,8 +47,8 @@ export function SystemBlockDiagram({
     {
       id: 'performance',
       title: 'Performance',
-      detail: 'Planned · Stage 4',
-      interactive: false,
+      detail: 'BER vs SNR',
+      interactive: true,
     },
   ];
 

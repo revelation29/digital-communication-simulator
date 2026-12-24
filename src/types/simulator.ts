@@ -137,3 +137,32 @@ export interface ReceiverSummary {
   symbols: DemodulatedSymbol[];
 }
 
+export interface BerMetrics {
+  totalBits: number;
+  correctBits: number;
+  incorrectBits: number;
+  ber: number;
+  berPercent: number;
+  errorPositions: number[];
+}
+
+export interface BerSweepPoint {
+  snrDb: number;
+  bpskTotalBits: number;
+  bpskCorrectBits: number;
+  bpskIncorrectBits: number;
+  bpskBer: number;
+  bpskBerPercent: number;
+  qpskTotalBits: number;
+  qpskCorrectBits: number;
+  qpskIncorrectBits: number;
+  qpskBer: number;
+  qpskBerPercent: number;
+}
+
+export interface BerSweepSummary {
+  bitsPerPoint: number;
+  snrValues: number[];
+  points: BerSweepPoint[];
+  runCount: number;
+}

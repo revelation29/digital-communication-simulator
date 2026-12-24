@@ -7,18 +7,19 @@ import type {
 } from '../types/simulator';
 
 /**
- * BPSK zero-threshold hard decision rule (Step 7 specification):
- *   Received I >= 0 -> bit 1
- *   Received I <  0 -> bit 0
+ * BPSK zero-threshold hard decision rule aligned with Stage 2 modulator
+ * (Bit 0 -> +1, Bit 1 -> -1):
+ *   Received I >= 0 -> bit 0
+ *   Received I <  0 -> bit 1
  */
 export function demodulateBpskValue(rxI: number): {
   bits: string;
   region: string;
 } {
   if (rxI >= 0) {
-    return {bits: '1', region: 'I ≥ 0'};
+    return {bits: '0', region: 'I ≥ 0'};
   }
-  return {bits: '0', region: 'I < 0'};
+  return {bits: '1', region: 'I < 0'};
 }
 
 /**

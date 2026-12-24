@@ -4,11 +4,11 @@ import {TopHeader} from './components/layout/TopHeader';
 import {ChannelSection} from './components/sections/ChannelSection';
 import {ModulationSection} from './components/sections/ModulationSection';
 import {OverviewSection} from './components/sections/OverviewSection';
-import {PlannedModuleSection} from './components/sections/PlannedModuleSection';
+import {PerformanceSection} from './components/sections/PerformanceSection';
 import {PulseShapingSection} from './components/sections/PulseShapingSection';
 import {ReceiverSection} from './components/sections/ReceiverSection';
-import {PLANNED_MODULES} from './data/communicationConcepts';
 import type {
+  BerSweepSummary,
   ModulationScheme,
   ModulationSummary,
   ReceiverSummary,
@@ -16,6 +16,7 @@ import type {
   UnitNoisePair,
 } from './types/simulator';
 import {applyAwgnChannel, generateUnitNoisePairs} from './utils/awgn';
+import {calculateBerFromBits, runBerSweepSimulation} from './utils/ber';
 import {
   ensureEvenBitsForQPSK,
   generateRandomBits,
@@ -25,6 +26,7 @@ import {demodulateReceivedSamples} from './utils/receiver';
 
 const DEFAULT_BIT_LENGTH = 16;
 const DEFAULT_SNR_DB = 8;
+const DEFAULT_SWEEP_BITS = 10000;
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<SectionId>('overview');
@@ -68,6 +70,23 @@ export default function App() {
         : null,
   );
   const [receiverStale, setReceiverStale] = useState<boolean>(false);
+
+  // Step 8: BER calculation & multi-SNR sweep state
+  const [bitsPerSweepPoint, setBitsPerSweepPoint] =
+    useState<number>(DEFAULT_SWEEP_BITS);
+  const [berSweep, setBerSweep] = useState<BerSweepSummary>(() =>
+    runBerSweepSimulation(DEFAULT_SWEEP_BITS, 1),
+  );
+
+  const currentBer = useMemo(() => {
+    if (!receiverResult) {
+      return null;
+    }
+    return calculateBerFromBits(
+      receiverResult.transmittedBits,
+      receiverResult.recoveredBits,
+    );
+  }, [receiverResult]);
 
   const handleNavigate = (section: SectionId) => {
     setActiveSection(section);
@@ -204,6 +223,43 @@ export default function App() {
     setReceiverStale(false);
   };
 
+  const handleGenerateAndAnalyze = () => {
+    const freshBits = generateRandomBits(bitLength, modulation);
+    const nextMod = modulateBits(freshBits, modulation);
+    const freshNoise = generateUnitNoisePairs(nextMod.symbolCount);
+    const nextChannel = applyAwgnChannel(
+      nextMod.symbols,
+      modulation,
+      snrDb,
+      freshNoise,
+    );
+    const nextReceiver = demodulateReceivedSamples(
+      nextChannel.samples,
+      modulation,
+      snrDb,
+    );
+    setBits(freshBits);
+    setModulationResult(nextMod);
+    setUnitNoisePairs(freshNoise);
+    setReceiverResult(nextReceiver);
+    setPendingModulation(false);
+    setReceiverStale(false);
+    setAdjustmentNote(
+      `Generated ${freshBits.length} new random bits and demodulated ${nextReceiver.recoveredBitCount} bits.`,
+    );
+  };
+
+  const handleChangeBitsPerSweepPoint = (count: number) => {
+    setBitsPerSweepPoint(count);
+    setBerSweep((prev) => runBerSweepSimulation(count, prev.runCount + 1));
+  };
+
+  const handleRunBerSimulation = () => {
+    setBerSweep((prev) =>
+      runBerSweepSimulation(bitsPerSweepPoint, prev.runCount + 1),
+    );
+  };
+
   const renderSection = () => {
     switch (activeSection) {
       case 'overview':
@@ -276,11 +332,16 @@ export default function App() {
         );
       case 'performance':
         return (
-          <PlannedModuleSection
-            spec={PLANNED_MODULES.performance}
+          <PerformanceSection
             modulation={modulation}
-            rollOff={rollOff}
-            onNavigate={handleNavigate}
+            receiverResult={receiverResult}
+            currentBer={currentBer}
+            receiverStale={receiverStale}
+            bitsPerSweepPoint={bitsPerSweepPoint}
+            berSweep={berSweep}
+            onChangeBitsPerSweepPoint={handleChangeBitsPerSweepPoint}
+            onRunBerSimulation={handleRunBerSimulation}
+            onGenerateAndAnalyze={handleGenerateAndAnalyze}
           />
         );
       default:
@@ -315,7 +376,7 @@ export default function App() {
         <footer className="border-t border-line bg-surface/60 px-4 py-4 text-xs text-ink-subtle sm:px-8">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
             <span>Digital Communication Simulator – Group 6</span>
-            <span>Stage 7 · Receiver &amp; demodulation</span>
+            <span>Stage 8 · Performance analysis &amp; BER evaluation</span>
           </div>
         </footer>
       </div>

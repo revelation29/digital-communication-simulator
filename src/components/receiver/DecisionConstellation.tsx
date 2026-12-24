@@ -159,7 +159,7 @@ export function DecisionConstellation({
             fontWeight="600"
             fill="#475569"
           >
-            I &lt; 0 → Bit 0
+            I &lt; 0 → Bit 1
           </text>
           <text
             x={SIZE - PAD - 8}
@@ -170,7 +170,7 @@ export function DecisionConstellation({
             fill="#1d4ed8"
             textAnchor="end"
           >
-            I ≥ 0 → Bit 1
+            I ≥ 0 → Bit 0
           </text>
         </>
       ) : (
