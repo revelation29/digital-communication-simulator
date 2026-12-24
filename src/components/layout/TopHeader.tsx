@@ -1,4 +1,4 @@
-import {Menu} from 'lucide-react';
+import {Home, Menu} from 'lucide-react';
 import {NAVIGATION_ITEMS} from '../../data/communicationConcepts';
 import type {ModulationScheme, SectionId} from '../../types/simulator';
 
@@ -8,6 +8,7 @@ interface TopHeaderProps {
   rollOff: number;
   onOpenMobileMenu: () => void;
   onNavigate: (section: SectionId) => void;
+  onGoHome?: () => void;
 }
 
 export function TopHeader({
@@ -16,6 +17,7 @@ export function TopHeader({
   rollOff,
   onOpenMobileMenu,
   onNavigate,
+  onGoHome,
 }: TopHeaderProps) {
   const currentItem = NAVIGATION_ITEMS.find((item) => item.id === activeSection);
 
@@ -31,18 +33,23 @@ export function TopHeader({
           <Menu className="h-5 w-5" />
         </button>
 
-        <div className="flex min-w-0 items-center gap-2 text-sm">
-          <span className="hidden text-ink-subtle sm:inline whitespace-nowrap shrink-0">
-            Group 6
-          </span>
-          <span
-            className="hidden text-slate-300 sm:inline shrink-0"
-            aria-hidden="true"
-          >
-            /
-          </span>
+        <div className="flex min-w-0 items-center gap-2.5 text-sm">
+          {onGoHome && (
+            <>
+              <button
+                type="button"
+                onClick={onGoHome}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent/40 hover:bg-accent-soft hover:text-accent whitespace-nowrap shrink-0"
+                title="Return to home page"
+              >
+                <Home className="h-3.5 w-3.5" />
+                <span>Home</span>
+              </button>
+              <span className="h-4 w-px bg-line shrink-0" aria-hidden="true" />
+            </>
+          )}
           <span className="truncate font-display text-[15px] font-semibold text-ink">
-            {currentItem?.label ?? 'Overview'}
+            {currentItem?.label ?? 'Modulation'}
           </span>
         </div>
       </div>

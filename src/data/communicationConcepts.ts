@@ -47,12 +47,6 @@ const QAM16_POINTS = QAM16_AXIS_GRAY.flatMap((qAxis) =>
 
 export const NAVIGATION_ITEMS: NavigationItem[] = [
   {
-    id: 'overview',
-    label: 'Overview',
-    stageNote: 'Project brief',
-    available: true,
-  },
-  {
     id: 'modulation',
     label: 'Modulation',
     stageNote: 'Interactive',

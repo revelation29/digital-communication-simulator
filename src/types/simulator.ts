@@ -1,5 +1,4 @@
 export type SectionId =
-  | 'overview'
   | 'modulation'
   | 'pulse-shaping'
   | 'channel'

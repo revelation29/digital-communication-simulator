@@ -1,9 +1,9 @@
 import {useMemo, useState} from 'react';
+import {LandingPage} from './components/landing/LandingPage';
 import {Sidebar} from './components/layout/Sidebar';
 import {TopHeader} from './components/layout/TopHeader';
 import {ChannelSection} from './components/sections/ChannelSection';
 import {ModulationSection} from './components/sections/ModulationSection';
-import {OverviewSection} from './components/sections/OverviewSection';
 import {PerformanceSection} from './components/sections/PerformanceSection';
 import {PulseShapingSection} from './components/sections/PulseShapingSection';
 import {ReceiverSection} from './components/sections/ReceiverSection';
@@ -30,7 +30,8 @@ const DEFAULT_SNR_DB = 8;
 const DEFAULT_SWEEP_BITS = 12000;
 
 export default function App() {
-  const [activeSection, setActiveSection] = useState<SectionId>('overview');
+  const [showLanding, setShowLanding] = useState<boolean>(true);
+  const [activeSection, setActiveSection] = useState<SectionId>('modulation');
   const [modulation, setModulation] = useState<ModulationScheme>('BPSK');
   const [rollOff, setRollOff] = useState<number>(0.3);
   const [bitRateBps, setBitRateBps] = useState<number>(10000);
@@ -257,15 +258,6 @@ export default function App() {
 
   const renderSection = () => {
     switch (activeSection) {
-      case 'overview':
-        return (
-          <OverviewSection
-            modulation={modulation}
-            rollOff={rollOff}
-            snrDb={snrDb}
-            onNavigate={handleNavigate}
-          />
-        );
       case 'modulation':
         return (
           <ModulationSection
@@ -344,11 +336,31 @@ export default function App() {
     }
   };
 
+  const handleStartSimulation = (
+    section: SectionId = 'modulation',
+    scheme?: ModulationScheme,
+  ) => {
+    if (scheme) {
+      handleSelectModulation(scheme);
+    }
+    setActiveSection(section);
+    setShowLanding(false);
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  };
+
+  if (showLanding) {
+    return <LandingPage onStartSimulation={handleStartSimulation} />;
+  }
+
   return (
     <div className="flex min-h-screen bg-canvas text-ink">
       <Sidebar
         activeSection={activeSection}
         onSelectSection={handleNavigate}
+        onGoHome={() => {
+          setShowLanding(true);
+          window.scrollTo({top: 0, behavior: 'smooth'});
+        }}
         modulation={modulation}
         rollOff={rollOff}
         mobileOpen={mobileMenuOpen}
@@ -362,6 +374,10 @@ export default function App() {
           rollOff={rollOff}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onNavigate={handleNavigate}
+          onGoHome={() => {
+            setShowLanding(true);
+            window.scrollTo({top: 0, behavior: 'smooth'});
+          }}
         />
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8">
@@ -370,7 +386,7 @@ export default function App() {
 
         <footer className="border-t border-line bg-surface/60 px-4 py-4 text-xs text-ink-subtle sm:px-8">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
-            <span>Digital Communication Simulator – Group 6</span>
+            <span>Digital Communication Simulator</span>
             <span>Stage 9 · BPSK, QPSK, 8-PSK &amp; 16-QAM simulator</span>
           </div>
         </footer>
