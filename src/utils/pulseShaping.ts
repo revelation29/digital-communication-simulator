@@ -185,3 +185,76 @@ export function formatScaledBandwidth(hz: number): string {
   const scaled = hz / divisor;
   return `${formatNumericValue(scaled, scaled >= 100 ? 1 : 2)} ${unit}`;
 }
+
+/**
+ * Exact discrete roll-off factor values required for Step 4 visualization graphs.
+ */
+export const STEP4_ROLL_OFF_VALUES = [0, 0.25, 0.5, 0.75, 1] as const;
+
+export interface Step4DataPoint {
+  alpha: number;
+  bpskBandwidthHz: number;
+  qpskBandwidthHz: number;
+  activeBandwidthHz: number;
+  bpskSpectralEfficiency: number;
+  qpskSpectralEfficiency: number;
+  activeSpectralEfficiency: number;
+}
+
+/**
+ * Calculates Spectral Efficiency explicitly as:
+ *   Spectral Efficiency = Bit Rate / Bandwidth (bps/Hz)
+ */
+export function calculateSpectralEfficiencyFromBandwidth(
+  bitRateBps: number,
+  bandwidthHz: number,
+): number {
+  if (!Number.isFinite(bitRateBps) || !Number.isFinite(bandwidthHz) || bandwidthHz <= 0) {
+    return 0;
+  }
+  return bitRateBps / bandwidthHz;
+}
+
+/**
+ * Generates Step 4 chart points for alpha = [0, 0.25, 0.5, 0.75, 1] using
+ * B = (1 + alpha) * Rs and Spectral Efficiency = Rb / B.
+ */
+export function generateStep4VisualizationData(
+  bitRateBps: number,
+  activeModulation: ModulationScheme,
+): Step4DataPoint[] {
+  const safeBitRate = Math.max(0, Number.isFinite(bitRateBps) ? bitRateBps : 0);
+  const bpskRs = calculateSymbolRate(safeBitRate, 'BPSK');
+  const qpskRs = calculateSymbolRate(safeBitRate, 'QPSK');
+
+  return STEP4_ROLL_OFF_VALUES.map((alpha) => {
+    const bpskBandwidthHz = calculateBandwidth(bpskRs, alpha);
+    const qpskBandwidthHz = calculateBandwidth(qpskRs, alpha);
+    const activeBandwidthHz =
+      activeModulation === 'QPSK' ? qpskBandwidthHz : bpskBandwidthHz;
+
+    const bpskSpectralEfficiency = calculateSpectralEfficiencyFromBandwidth(
+      safeBitRate,
+      bpskBandwidthHz,
+    );
+    const qpskSpectralEfficiency = calculateSpectralEfficiencyFromBandwidth(
+      safeBitRate,
+      qpskBandwidthHz,
+    );
+    const activeSpectralEfficiency =
+      activeModulation === 'QPSK'
+        ? qpskSpectralEfficiency
+        : bpskSpectralEfficiency;
+
+    return {
+      alpha,
+      bpskBandwidthHz,
+      qpskBandwidthHz,
+      activeBandwidthHz,
+      bpskSpectralEfficiency,
+      qpskSpectralEfficiency,
+      activeSpectralEfficiency,
+    };
+  });
+}
+

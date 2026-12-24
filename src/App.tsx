@@ -202,7 +202,7 @@ export default function App() {
         <footer className="border-t border-line bg-surface/60 px-4 py-4 text-xs text-ink-subtle sm:px-8">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
             <span>Digital Communication Simulator – Group 6</span>
-            <span>Stage 3 · Pulse shaping &amp; bandwidth calculation</span>
+            <span>Stage 4 · Pulse shaping &amp; data visualization</span>
           </div>
         </footer>
       </div>

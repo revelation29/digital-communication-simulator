@@ -12,7 +12,7 @@ import {
   normalizeRollOff,
 } from '../../utils/pulseShaping';
 import {PulseResponsePreview} from '../common/PulseResponsePreview';
-import {BandwidthComparisonChart} from '../pulseShaping/BandwidthComparisonChart';
+import {DataVisualizationPanel} from '../pulseShaping/DataVisualizationPanel';
 
 interface PulseShapingSectionProps {
   modulation: ModulationScheme;
@@ -466,33 +466,29 @@ export function PulseShapingSection({
         </div>
       </section>
 
-      {/* Bandwidth Comparison Chart & Explanation */}
-      <section className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-8">
-          <BandwidthComparisonChart
-            bitRateBps={metrics.bitRateBps}
-            rollOff={metrics.rollOff}
-            activeModulation={modulation}
-            onSelectRollOff={onChangeRollOff}
-          />
-        </div>
+      {/* Step 4: Data Visualization (Bandwidth & Spectral Efficiency for α = 0, 0.25, 0.5, 0.75, 1) */}
+      <DataVisualizationPanel
+        bitRateBps={metrics.bitRateBps}
+        rollOff={metrics.rollOff}
+        activeModulation={modulation}
+      />
 
-        <article className="flex flex-col justify-between rounded-xl border border-line bg-surface p-6 lg:col-span-4">
-          <div>
+      {/* How Increasing α Increases Bandwidth Explanation */}
+      <article className="rounded-xl border border-line bg-surface p-6">
+        <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
+          <div className="lg:col-span-8">
             <h3 className="font-display text-base font-semibold text-ink">
               How Increasing α Increases Bandwidth
             </h3>
-            <p className="mt-3 text-sm leading-relaxed text-ink-muted">
+            <p className="mt-2.5 text-sm leading-relaxed text-ink-muted">
               Transmission bandwidth follows the linear relationship{' '}
               <span className="font-mono font-medium text-ink">
                 B = (1 + α) × Rs
               </span>
               . At <span className="font-mono text-ink">α = 0</span>, the filter
               uses the theoretical minimum Nyquist bandwidth{' '}
-              <span className="font-mono text-ink">B = Rs</span>.
-            </p>
-            <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-              As <span className="font-mono text-ink">α</span> rises toward{' '}
+              <span className="font-mono text-ink">B = Rs</span>. As{' '}
+              <span className="font-mono text-ink">α</span> rises toward{' '}
               <span className="font-mono text-ink">1.0</span>, the filter
               replaces its abrupt spectral cutoff with a wider cosine transition
               band. Each <span className="font-mono text-ink">+0.1</span> step
@@ -504,22 +500,24 @@ export function PulseShapingSection({
             </p>
           </div>
 
-          <dl className="mt-5 space-y-2 border-t border-line pt-4 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-ink-subtle">Excess bandwidth now</dt>
-              <dd className="font-mono font-medium tabular-nums text-ink">
+          <dl className="grid gap-4 border-t border-line pt-4 text-sm sm:grid-cols-2 lg:col-span-4 lg:grid-cols-1 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+            <div>
+              <dt className="text-xs text-ink-subtle">Excess bandwidth now</dt>
+              <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums text-ink">
                 +{formatNumericValue(metrics.excessBandwidthHz, 2)} Hz
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-ink-subtle">Bandwidth saved by QPSK</dt>
-              <dd className="font-mono font-medium tabular-nums text-qpsk">
+            <div>
+              <dt className="text-xs text-ink-subtle">
+                Bandwidth saved by QPSK
+              </dt>
+              <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums text-qpsk">
                 {formatNumericValue(metrics.bandwidthSavingsHz, 2)} Hz (50%)
               </dd>
             </div>
           </dl>
-        </article>
-      </section>
+        </div>
+      </article>
 
       {/* Theoretical Raised-Cosine Curves Preview */}
       <section className="space-y-3">
