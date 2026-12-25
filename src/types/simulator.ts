@@ -3,7 +3,9 @@ export type SectionId =
   | 'pulse-shaping'
   | 'channel'
   | 'receiver'
-  | 'performance';
+  | 'performance'
+  | 'fair-comparison'
+  | 'energy-cost';
 
 export type ModulationScheme = 'BPSK' | 'QPSK' | '8-PSK' | '16-QAM';
 

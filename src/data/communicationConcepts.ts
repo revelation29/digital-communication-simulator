@@ -76,6 +76,18 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     stageNote: 'Interactive',
     available: true,
   },
+  {
+    id: 'fair-comparison',
+    label: 'Fair Comparison',
+    stageNote: 'Interactive',
+    available: true,
+  },
+  {
+    id: 'energy-cost',
+    label: 'Energy & Cost Analysis',
+    stageNote: 'Interactive',
+    available: true,
+  },
 ];
 
 export const MODULATION_SPECS: Record<ModulationScheme, ModulationSpec> = {

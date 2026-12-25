@@ -3,6 +3,8 @@ import {LandingPage} from './components/landing/LandingPage';
 import {Sidebar} from './components/layout/Sidebar';
 import {TopHeader} from './components/layout/TopHeader';
 import {ChannelSection} from './components/sections/ChannelSection';
+import {EnergyCostSection} from './components/sections/EnergyCostSection';
+import {FairComparisonSection} from './components/sections/FairComparisonSection';
 import {ModulationSection} from './components/sections/ModulationSection';
 import {PerformanceSection} from './components/sections/PerformanceSection';
 import {PulseShapingSection} from './components/sections/PulseShapingSection';
@@ -356,6 +358,22 @@ export default function App() {
             onGenerateAndAnalyze={handleGenerateAndAnalyze}
           />
         );
+      case 'fair-comparison':
+        return (
+          <FairComparisonSection
+            rollOff={rollOff}
+            onChangeRollOff={setRollOff}
+          />
+        );
+      case 'energy-cost':
+        return (
+          <EnergyCostSection
+            rollOff={rollOff}
+            bitRateBps={bitRateBps}
+            onChangeRollOff={setRollOff}
+            onChangeBitRate={setBitRateBps}
+          />
+        );
       default:
         return null;
     }
@@ -412,7 +430,7 @@ export default function App() {
         <footer className="border-t border-line bg-surface/60 px-4 py-4 text-xs text-ink-subtle sm:px-8">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
             <span>Digital Communication Simulator</span>
-            <span>Stage 9 · BPSK, QPSK, 8-PSK &amp; 16-QAM simulator</span>
+            <span>BPSK, QPSK, 8-PSK &amp; 16-QAM simulator</span>
           </div>
         </footer>
       </div>

@@ -3,9 +3,11 @@ import {
   ArrowLeft,
   BarChart3,
   Radio,
+  Scale,
   Waves,
   X,
   Cpu,
+  Zap,
 } from 'lucide-react';
 import type {ComponentType} from 'react';
 import {NAVIGATION_ITEMS} from '../../data/communicationConcepts';
@@ -28,6 +30,8 @@ const SECTION_ICONS: Record<SectionId, ComponentType<{className?: string}>> = {
   channel: Activity,
   receiver: Cpu,
   performance: BarChart3,
+  'fair-comparison': Scale,
+  'energy-cost': Zap,
 };
 
 export function Sidebar({
