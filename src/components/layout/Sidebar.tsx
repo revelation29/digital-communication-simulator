@@ -2,6 +2,7 @@ import {
   Activity,
   ArrowLeft,
   BarChart3,
+  Compass,
   Radio,
   Scale,
   Waves,
@@ -32,6 +33,7 @@ const SECTION_ICONS: Record<SectionId, ComponentType<{className?: string}>> = {
   performance: BarChart3,
   'fair-comparison': Scale,
   'energy-cost': Zap,
+  recommendation: Compass,
 };
 
 export function Sidebar({

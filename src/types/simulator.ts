@@ -5,7 +5,8 @@ export type SectionId =
   | 'receiver'
   | 'performance'
   | 'fair-comparison'
-  | 'energy-cost';
+  | 'energy-cost'
+  | 'recommendation';
 
 export type ModulationScheme = 'BPSK' | 'QPSK' | '8-PSK' | '16-QAM';
 

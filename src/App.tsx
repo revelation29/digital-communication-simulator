@@ -9,6 +9,7 @@ import {ModulationSection} from './components/sections/ModulationSection';
 import {PerformanceSection} from './components/sections/PerformanceSection';
 import {PulseShapingSection} from './components/sections/PulseShapingSection';
 import {ReceiverSection} from './components/sections/ReceiverSection';
+import {RecommendationSection} from './components/sections/RecommendationSection';
 import type {
   BerSweepSummary,
   EbN0SweepSummary,
@@ -372,6 +373,15 @@ export default function App() {
             bitRateBps={bitRateBps}
             onChangeRollOff={setRollOff}
             onChangeBitRate={setBitRateBps}
+          />
+        );
+      case 'recommendation':
+        return (
+          <RecommendationSection
+            onApplyModulation={(scheme) => {
+              handleSelectModulation(scheme);
+              handleNavigate('modulation');
+            }}
           />
         );
       default:

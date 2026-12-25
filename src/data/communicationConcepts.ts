@@ -88,6 +88,12 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     stageNote: 'Interactive',
     available: true,
   },
+  {
+    id: 'recommendation',
+    label: 'Modulation Guide',
+    stageNote: 'Interactive',
+    available: true,
+  },
 ];
 
 export const MODULATION_SPECS: Record<ModulationScheme, ModulationSpec> = {
