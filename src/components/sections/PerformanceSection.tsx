@@ -38,6 +38,14 @@ interface PerformanceSectionProps {
 
 const SWEEP_BIT_OPTIONS = [2400, 6000, 12000, 24000];
 
+function formatUpperBound(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '—';
+  if (value >= 1e-6) {
+    return value.toFixed(6).replace(/\.?0+$/, '');
+  }
+  return value.toExponential(2);
+}
+
 export function PerformanceSection({
   modulation,
   receiverResult,
@@ -253,6 +261,103 @@ export function PerformanceSection({
                   ))}
                 </div>
               </div>
+            </div>
+
+            {/* BER Measurement Reliability Subsection */}
+            <div className="rounded-xl border border-line bg-surface p-6">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="font-display text-base font-semibold text-ink">
+                  BER Measurement Reliability
+                </h3>
+                <span className="font-mono text-xs text-ink-subtle">
+                  Measured BER = Number of bit errors / Total transmitted bits
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                <div className="rounded-lg border border-line bg-canvas/70 p-4">
+                  <p className="text-xs font-medium text-ink-subtle">
+                    Total Transmitted Bits (N)
+                  </p>
+                  <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-ink">
+                    {currentBer.totalBits.toLocaleString('en-US')}
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-line bg-canvas/70 p-4">
+                  <p className="text-xs font-medium text-ink-subtle">
+                    Detected Bit Errors
+                  </p>
+                  <p
+                    className={`mt-1 font-mono text-xl font-semibold tabular-nums ${
+                      currentBer.incorrectBits > 0 ? 'text-red-700' : 'text-ink'
+                    }`}
+                  >
+                    {currentBer.incorrectBits.toLocaleString('en-US')}
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-line bg-canvas/70 p-4">
+                  <p className="text-xs font-medium text-ink-subtle">
+                    Approx. 95% Upper Bound (3/N)
+                  </p>
+                  <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-accent">
+                    {currentBer.incorrectBits === 0
+                      ? formatUpperBound(3 / currentBer.totalBits)
+                      : `3/N = ${formatUpperBound(3 / currentBer.totalBits)}`}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-ink-subtle">
+                    {currentBer.incorrectBits === 0
+                      ? `Rule of three: 3 / ${currentBer.totalBits.toLocaleString('en-US')}`
+                      : 'Zero-error sensitivity limit for this N'}
+                  </p>
+                </div>
+              </div>
+
+              {currentBer.incorrectBits === 0 ? (
+                <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/75 p-4 text-xs leading-relaxed text-amber-900">
+                  <p className="font-medium">
+                    A measured BER of zero does not mean that the true BER is
+                    zero. It means that no errors were observed in the tested
+                    sample.
+                  </p>
+                  <p className="mt-2 font-mono text-[11px] tabular-nums text-amber-950">
+                    Measured BER = 0 · Approximate 95% upper bound ={' '}
+                    {formatUpperBound(3 / currentBer.totalBits)} (3 /{' '}
+                    {currentBer.totalBits.toLocaleString('en-US')})
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-4 rounded-lg border border-line bg-canvas/60 p-4 text-xs leading-relaxed text-ink-muted">
+                  <p>
+                    In this tested sample of{' '}
+                    <span className="font-mono font-semibold text-ink">
+                      N = {currentBer.totalBits.toLocaleString('en-US')}
+                    </span>{' '}
+                    transmitted bits,{' '}
+                    <span className="font-mono font-semibold text-ink">
+                      {currentBer.incorrectBits.toLocaleString('en-US')}
+                    </span>{' '}
+                    bit {currentBer.incorrectBits === 1 ? 'error was' : 'errors were'}{' '}
+                    detected, giving{' '}
+                    <span className="font-mono font-semibold text-ink">
+                      Measured BER = {currentBer.incorrectBits} /{' '}
+                      {currentBer.totalBits} = {formatBerValue(currentBer.ber)}
+                    </span>
+                    . Because finite samples exhibit random fluctuation, larger
+                    transmitted bit counts yield more reliable BER estimates.
+                  </p>
+                </div>
+              )}
+
+              <p className="mt-3 text-[11px] leading-relaxed text-ink-subtle">
+                Rule of three formula: when 0 errors are observed across N
+                independent bits, the approximate 95% upper confidence bound is{' '}
+                <span className="font-mono text-ink">BER upper bound ≈ 3/N</span>.
+                For example, if <span className="font-mono text-ink">N = 100,000</span>{' '}
+                and zero errors are detected: <span className="font-mono text-ink">Measured BER = 0</span>,{' '}
+                <span className="font-mono text-ink">Approximate 95% upper bound = 0.00003</span>.
+              </p>
             </div>
           </>
         )}
