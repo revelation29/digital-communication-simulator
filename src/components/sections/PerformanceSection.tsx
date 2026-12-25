@@ -1,13 +1,24 @@
+import {useState} from 'react';
 import {Check, Play, Shuffle} from 'lucide-react';
-import {MODULATION_COLORS} from '../../data/communicationConcepts';
+import {
+  MODULATION_COLORS,
+  MODULATION_SCHEMES,
+} from '../../data/communicationConcepts';
 import type {
   BerMetrics,
   BerSweepSummary,
+  EbN0SweepSummary,
   ModulationScheme,
   ReceiverSummary,
 } from '../../types/simulator';
 import {formatBerPercent, formatBerValue} from '../../utils/ber';
+import {
+  THEORY_FORMULA_SUMMARY,
+  formatErrorRateWithBound,
+  formatTheoryRate,
+} from '../../utils/theoretical';
 import {BerChart} from '../performance/BerChart';
+import {TheoryVsSimChart} from '../performance/TheoryVsSimChart';
 
 interface PerformanceSectionProps {
   modulation: ModulationScheme;
@@ -16,8 +27,12 @@ interface PerformanceSectionProps {
   receiverStale: boolean;
   bitsPerSweepPoint: number;
   berSweep: BerSweepSummary;
+  bitsPerEbN0Point: number;
+  ebN0Sweep: EbN0SweepSummary;
   onChangeBitsPerSweepPoint: (count: number) => void;
   onRunBerSimulation: () => void;
+  onChangeBitsPerEbN0Point: (count: number) => void;
+  onRunEbN0Simulation: () => void;
   onGenerateAndAnalyze: () => void;
 }
 
@@ -30,11 +45,31 @@ export function PerformanceSection({
   receiverStale,
   bitsPerSweepPoint,
   berSweep,
+  bitsPerEbN0Point,
+  ebN0Sweep,
   onChangeBitsPerSweepPoint,
   onRunBerSimulation,
+  onChangeBitsPerEbN0Point,
+  onRunEbN0Simulation,
   onGenerateAndAnalyze,
 }: PerformanceSectionProps) {
-  const hasCurrentRun = Boolean(receiverResult && currentBer && currentBer.totalBits > 0);
+  const [visibleSchemes, setVisibleSchemes] = useState<
+    Record<ModulationScheme, boolean>
+  >({
+    BPSK: true,
+    QPSK: true,
+    '8-PSK': true,
+    '16-QAM': true,
+  });
+  const [comparisonTab, setComparisonTab] = useState<'ber' | 'ser'>('ber');
+
+  const toggleScheme = (scheme: ModulationScheme) => {
+    setVisibleSchemes((prev) => ({...prev, [scheme]: !prev[scheme]}));
+  };
+
+  const hasCurrentRun = Boolean(
+    receiverResult && currentBer && currentBer.totalBits > 0,
+  );
 
   return (
     <div className="space-y-8">
@@ -223,12 +258,304 @@ export function PerformanceSection({
         )}
       </section>
 
-      {/* Section B: Multi-SNR BER Sweep Simulation Controls */}
+      {/* Step 11: Theoretical vs. Simulated BER & SER vs. Eb/N0 */}
+      <section className="space-y-6" aria-label="Theoretical versus simulated BER and SER analysis">
+        <div className="rounded-xl border border-line bg-surface p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 className="font-display text-lg font-semibold text-ink">
+                Theoretical vs. Simulated BER &amp; SER (Eb/N₀)
+              </h2>
+              <p className="mt-1 max-w-2xl text-sm text-ink-muted">
+                Compares closed-form/approximate theoretical error probabilities
+                against real Monte Carlo transmissions where each scheme uses{' '}
+                <span className="font-mono text-ink">Es/N₀ = k·Eb/N₀</span> for
+                exact AWGN noise scaling.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={onRunEbN0Simulation}
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover whitespace-nowrap shrink-0"
+            >
+              <Play className="h-4 w-4" />
+              Run Eb/N₀ Simulation
+            </button>
+          </div>
+
+          {/* Scheme toggles & bit sample size */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-xs font-medium text-ink-subtle">
+                Show schemes:
+              </span>
+              {MODULATION_SCHEMES.map((scheme) => {
+                const isOn = visibleSchemes[scheme];
+                const color = MODULATION_COLORS[scheme];
+                return (
+                  <button
+                    key={`vis-${scheme}`}
+                    type="button"
+                    aria-pressed={isOn}
+                    onClick={() => toggleScheme(scheme)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-xs font-medium transition-colors whitespace-nowrap"
+                    style={
+                      isOn
+                        ? {
+                            borderColor: color,
+                            backgroundColor: `${color}14`,
+                            color,
+                          }
+                        : undefined
+                    }
+                  >
+                    <span
+                      className="inline-block h-2 w-2 rounded-full"
+                      style={{backgroundColor: isOn ? color : '#cbd5e1'}}
+                      aria-hidden="true"
+                    />
+                    {scheme}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-ink-subtle">
+                Bits / Eb/N₀ pt:
+              </span>
+              <div
+                className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-canvas p-1"
+                role="group"
+                aria-label="Number of simulated bits per Eb/N0 point"
+              >
+                {SWEEP_BIT_OPTIONS.map((count) => {
+                  const isSelected = bitsPerEbN0Point === count;
+                  return (
+                    <button
+                      key={`eb-${count}`}
+                      type="button"
+                      onClick={() => onChangeBitsPerEbN0Point(count)}
+                      className={`rounded-md px-2.5 py-1 font-mono text-xs tabular-nums transition-colors ${
+                        isSelected
+                          ? 'bg-surface font-semibold text-ink shadow-sm'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {count.toLocaleString('en-US')}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Two Separate Logarithmic Graphs: A. BER vs Eb/N0, B. SER vs Eb/N0 */}
+        <div className="grid gap-6 xl:grid-cols-2">
+          <TheoryVsSimChart
+            mode="ber"
+            points={ebN0Sweep.points}
+            bitsPerPoint={ebN0Sweep.bitsPerPoint}
+            visibleSchemes={visibleSchemes}
+          />
+          <TheoryVsSimChart
+            mode="ser"
+            points={ebN0Sweep.points}
+            bitsPerPoint={ebN0Sweep.bitsPerPoint}
+            visibleSchemes={visibleSchemes}
+          />
+        </div>
+
+        {/* Theoretical vs Simulated Comparison Table */}
+        <div className="rounded-xl border border-line bg-surface p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-base font-semibold text-ink">
+                Theoretical vs. Simulated Values ({comparisonTab.toUpperCase()})
+              </h3>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Run #{ebN0Sweep.runCount} ·{' '}
+                {ebN0Sweep.bitsPerPoint.toLocaleString('en-US')} bits/scheme/point
+                · Zero observed errors report the finite-sample upper bound (&lt; 1/N)
+              </p>
+            </div>
+
+            <div
+              className="inline-flex items-center rounded-lg bg-canvas p-1"
+              role="group"
+              aria-label="Choose BER or SER comparison table"
+            >
+              <button
+                type="button"
+                onClick={() => setComparisonTab('ber')}
+                className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                  comparisonTab === 'ber'
+                    ? 'bg-surface text-ink shadow-sm'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                BER Table
+              </button>
+              <button
+                type="button"
+                onClick={() => setComparisonTab('ser')}
+                className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                  comparisonTab === 'ser'
+                    ? 'bg-surface text-ink shadow-sm'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                SER Table
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-line font-medium text-ink-subtle">
+                  <th className="sticky left-0 bg-surface py-2.5 pr-3 whitespace-nowrap">
+                    Eb/N₀
+                  </th>
+                  {MODULATION_SCHEMES.map((s) => (
+                    <th
+                      key={`th-eb-${s}`}
+                      colSpan={2}
+                      className="border-l border-line px-2 py-2.5 text-center whitespace-nowrap"
+                      style={{color: MODULATION_COLORS[s]}}
+                    >
+                      {s} (Theo / Sim)
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line font-mono tabular-nums text-ink">
+                {ebN0Sweep.points.map((pt) => (
+                  <tr key={`eb-row-${pt.ebN0Db}`} className="hover:bg-canvas/70">
+                    <td className="sticky left-0 bg-surface py-2 pr-3 font-semibold whitespace-nowrap">
+                      {pt.ebN0Db} dB
+                    </td>
+                    {MODULATION_SCHEMES.map((s) => {
+                      const r = pt.results[s];
+                      const theo =
+                        comparisonTab === 'ber'
+                          ? r.theoreticalBer
+                          : r.theoreticalSer;
+                      const sim = comparisonTab === 'ber' ? r.ber : r.ser;
+                      const err =
+                        comparisonTab === 'ber'
+                          ? r.incorrectBits
+                          : r.incorrectSymbols;
+                      const tot =
+                        comparisonTab === 'ber'
+                          ? r.totalBits
+                          : r.totalSymbols;
+                      return (
+                        <td
+                          key={`cell-${s}-${pt.ebN0Db}`}
+                          colSpan={2}
+                          className="border-l border-line px-2 py-2 text-center whitespace-nowrap"
+                        >
+                          <span className="font-semibold text-ink">
+                            {formatTheoryRate(theo)}
+                          </span>
+                          <span className="mx-1.5 text-slate-300">/</span>
+                          <span
+                            className={
+                              err === 0 ? 'text-ink-subtle' : 'text-ink-muted'
+                            }
+                          >
+                            {formatErrorRateWithBound(sim, err, tot)}
+                          </span>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Exact vs Approximation Formula Reference */}
+        <div className="rounded-xl border border-line bg-surface p-6">
+          <h3 className="font-display text-base font-semibold text-ink">
+            Formula Classification: Exact vs. Approximation
+          </h3>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-line text-xs font-medium text-ink-subtle">
+                  <th className="py-2 pr-4">Scheme</th>
+                  <th className="py-2 pr-3 text-right">k</th>
+                  <th className="py-2 pr-4">BER Formula (Pb)</th>
+                  <th className="py-2 pr-4">BER Type</th>
+                  <th className="py-2 pr-4">SER Formula (Ps)</th>
+                  <th className="py-2">SER Type</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line text-ink">
+                {THEORY_FORMULA_SUMMARY.map((row) => (
+                  <tr key={`fm-${row.scheme}`}>
+                    <td
+                      className="py-2.5 pr-4 font-mono font-semibold whitespace-nowrap"
+                      style={{color: MODULATION_COLORS[row.scheme]}}
+                    >
+                      {row.scheme}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right font-mono tabular-nums">
+                      {row.k}
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono text-xs whitespace-nowrap">
+                      {row.berFormula}
+                    </td>
+                    <td className="py-2.5 pr-4 text-xs whitespace-nowrap">
+                      <span
+                        className={
+                          row.berExact
+                            ? 'font-medium text-emerald-700'
+                            : 'font-medium text-amber-700'
+                        }
+                      >
+                        {row.berExact ? 'Exact' : 'Approximation'}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono text-xs whitespace-nowrap">
+                      {row.serFormula}
+                    </td>
+                    <td className="py-2.5 text-xs whitespace-nowrap">
+                      <span
+                        className={
+                          row.serExact
+                            ? 'font-medium text-emerald-700'
+                            : 'font-medium text-amber-700'
+                        }
+                      >
+                        {row.serExact ? 'Exact' : 'Approximation'}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-xs text-ink-subtle">
+            Q(x) = 0.5·erfc(x/√2). Linear conversion uses γb = 10^(Eb/N₀ / 10)
+            and Es/N₀ = k·Eb/N₀. 8-PSK formulas are high-SNR union-bound
+            approximations; 16-QAM BER assumes Gray-coded nearest-neighbor bit
+            errors (Pb ≈ Ps/4 at high SNR).
+          </p>
+        </div>
+      </section>
+
+      {/* Section B: Multi-SNR BER Sweep Simulation Controls (Existing Es/N0) */}
       <section className="rounded-xl border border-line bg-surface p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-lg font-semibold text-ink">
-              Multi-SNR Simulation Sweep (0 to 18 dB)
+              Multi-SNR Simulation Sweep (Es/N₀, 0 to 18 dB)
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
               Runs separate real BPSK, QPSK, 8-PSK, and 16-QAM transmissions

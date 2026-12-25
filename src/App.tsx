@@ -9,6 +9,7 @@ import {PulseShapingSection} from './components/sections/PulseShapingSection';
 import {ReceiverSection} from './components/sections/ReceiverSection';
 import type {
   BerSweepSummary,
+  EbN0SweepSummary,
   ModulationScheme,
   ModulationSummary,
   ReceiverSummary,
@@ -24,10 +25,12 @@ import {
   modulateBits,
 } from './utils/modulation';
 import {demodulateReceivedSamples} from './utils/receiver';
+import {runEbN0SweepSimulation} from './utils/theoretical';
 
 const DEFAULT_BIT_LENGTH = 24;
 const DEFAULT_SNR_DB = 8;
 const DEFAULT_SWEEP_BITS = 12000;
+const DEFAULT_EBN0_BITS = 12000;
 
 export default function App() {
   const [showLanding, setShowLanding] = useState<boolean>(true);
@@ -78,6 +81,13 @@ export default function App() {
     useState<number>(DEFAULT_SWEEP_BITS);
   const [berSweep, setBerSweep] = useState<BerSweepSummary>(() =>
     runBerSweepSimulation(DEFAULT_SWEEP_BITS, 1),
+  );
+
+  // Step 11: Theoretical vs. Simulated Eb/N0 BER & SER state
+  const [bitsPerEbN0Point, setBitsPerEbN0Point] =
+    useState<number>(DEFAULT_EBN0_BITS);
+  const [ebN0Sweep, setEbN0Sweep] = useState<EbN0SweepSummary>(() =>
+    runEbN0SweepSimulation(DEFAULT_EBN0_BITS, 1),
   );
 
   const currentBer = useMemo(() => {
@@ -256,6 +266,17 @@ export default function App() {
     );
   };
 
+  const handleChangeBitsPerEbN0Point = (count: number) => {
+    setBitsPerEbN0Point(count);
+    setEbN0Sweep((prev) => runEbN0SweepSimulation(count, prev.runCount + 1));
+  };
+
+  const handleRunEbN0Simulation = () => {
+    setEbN0Sweep((prev) =>
+      runEbN0SweepSimulation(bitsPerEbN0Point, prev.runCount + 1),
+    );
+  };
+
   const renderSection = () => {
     switch (activeSection) {
       case 'modulation':
@@ -326,8 +347,12 @@ export default function App() {
             receiverStale={receiverStale}
             bitsPerSweepPoint={bitsPerSweepPoint}
             berSweep={berSweep}
+            bitsPerEbN0Point={bitsPerEbN0Point}
+            ebN0Sweep={ebN0Sweep}
             onChangeBitsPerSweepPoint={handleChangeBitsPerSweepPoint}
             onRunBerSimulation={handleRunBerSimulation}
+            onChangeBitsPerEbN0Point={handleChangeBitsPerEbN0Point}
+            onRunEbN0Simulation={handleRunEbN0Simulation}
             onGenerateAndAnalyze={handleGenerateAndAnalyze}
           />
         );

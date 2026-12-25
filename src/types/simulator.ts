@@ -175,3 +175,36 @@ export interface BerSweepSummary {
   points: BerSweepPoint[];
   runCount: number;
 }
+
+export interface TheoreticalMetricResult {
+  value: number;
+  isExact: boolean;
+  formulaLabel: string;
+}
+
+export interface EbN0SchemeSimResult {
+  esN0Db: number;
+  esN0Linear: number;
+  totalBits: number;
+  incorrectBits: number;
+  ber: number;
+  totalSymbols: number;
+  incorrectSymbols: number;
+  ser: number;
+  theoreticalBer: number;
+  theoreticalSer: number;
+}
+
+export interface EbN0SweepPoint {
+  ebN0Db: number;
+  ebN0Linear: number;
+  results: Record<ModulationScheme, EbN0SchemeSimResult>;
+}
+
+export interface EbN0SweepSummary {
+  bitsPerPoint: number;
+  ebN0Values: number[];
+  points: EbN0SweepPoint[];
+  runCount: number;
+}
+
